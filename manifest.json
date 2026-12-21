@@ -1,0 +1,11 @@
+{
+  "name": "FTTH Planner",
+  "short_name": "FTTH Planner",
+  "start_url": "/ftth-planner/",
+  "scope": "/ftth-planner/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "dir": "rtl",
+  "lang": "ar"
+}
