@@ -754,7 +754,83 @@ $("applyBlockBtn")?.addEventListener("click", () => {
   });
 })();
 computeModel();
-    
+    (function layoutSvgAsRectangle() {
+  function arrangeRect() {
+    const svg = document.querySelector("svg");
+    if (!svg) return;
+
+    const vb = (svg.getAttribute("viewBox") || "0 0 1000 500").split(/\s+/).map(Number);
+    const W = vb[2] || 1000;
+    const H = vb[3] || 500;
+
+    // إطار المستطيل الداخلي
+    const padX = 70;
+    const padY = 65;
+    const rectX = padX;
+    const rectY = padY;
+    const rectW = Math.max(300, W - padX * 2);
+    const rectH = Math.max(220, H - padY * 2);
+
+    // رسم حدود المستطيل مرة واحدة إن لم تكن موجودة
+    let frame = svg.querySelector("#rect-layout-frame");
+    if (!frame) {
+      frame = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      frame.setAttribute("id", "rect-layout-frame");
+      frame.setAttribute("fill", "none");
+      frame.setAttribute("stroke", "#334155");
+      frame.setAttribute("stroke-dasharray", "6 4");
+      frame.setAttribute("stroke-width", "2");
+      frame.setAttribute("rx", "12");
+      svg.insertBefore(frame, svg.firstChild);
+    }
+    frame.setAttribute("x", rectX);
+    frame.setAttribute("y", rectY);
+    frame.setAttribute("width", rectW);
+    frame.setAttribute("height", rectH);
+
+    // جمع العقد (غرف CH أو مجموعات العناصر) وتوزيعها على محيط المستطيل
+    const nodes = Array.from(svg.querySelectorAll("g.node, [data-node], g")).filter(g => {
+      const t = (g.textContent || "").trim();
+      return /\bCH[-_ ]?\d+/i.test(t) || /FAT/i.test(t);
+    });
+
+    if (!nodes.length) return;
+
+    // ترتيب محيطي: أعلى -> يمين -> أسفل -> يسار
+    const perimeter = 2 * (rectW + rectH);
+    nodes.forEach((el, idx) => {
+      const dist = ((idx + 0.5) / nodes.length) * perimeter;
+      let x = rectX, y = rectY;
+
+      if (dist <= rectW) {
+        x = rectX + dist;
+        y = rectY;
+      } else if (dist <= rectW + rectH) {
+        x = rectX + rectW;
+        y = rectY + (dist - rectW);
+      } else if (dist <= 2 * rectW + rectH) {
+        x = rectX + rectW - (dist - (rectW + rectH));
+        y = rectY + rectH;
+      } else {
+        x = rectX;
+        y = rectY + rectH - (dist - (2 * rectW + rectH));
+      }
+
+      el.setAttribute("transform", `translate(${Math.round(x - 35)}, ${Math.round(y - 18)})`);
+    });
+  }
+
+  const origCompute = window.computeModel;
+  if (typeof origCompute === "function") {
+    window.computeModel = function (...args) {
+      const res = origCompute.apply(this, args);
+      requestAnimationFrame(arrangeRect);
+      return res;
+    };
+  }
+  setTimeout(arrangeRect, 150);
+})();
+
   </script>
 </body>
 </html>
