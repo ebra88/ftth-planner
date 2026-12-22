@@ -945,6 +945,23 @@ function renderGeoMapFromBuildings(buildings) {
       L.marker(pt).bindTooltip(`CH-${String(chNum).padStart(2, "0")}`).addTo(geoLayerGroup);
     }
   });
+const rawPoly = document.getElementById("blockCoords")?.value || "";
+const polyLatLngs = rawPoly
+  .split(/\r?\n/)
+  .map(line => line.trim())
+  .filter(Boolean)
+  .map(line => line.split(",").map(Number))
+  .filter(([lon, lat]) => Number.isFinite(lat) && Number.isFinite(lon))
+  .map(([lon, lat]) => [lat, lon]);
+
+if (polyLatLngs.length >= 3) {
+  L.polygon(polyLatLngs, {
+    color: "#22c55e",
+    weight: 2,
+    fillColor: "#22c55e",
+    fillOpacity: 0.14
+  }).addTo(geoLayerGroup);
+}
 
   // مسار Feeder / Distribution تقريبي يربط مراكز المجموعات
   const chPoints = buildings.filter((_, i) => i % groupSize === 0).map(b => [b.lat, b.lon]);
