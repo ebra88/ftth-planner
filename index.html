@@ -626,6 +626,89 @@ lines.push([c.level, c.cap, count, c.actual, c.withMargin].map(csvCell).join(","
       $("splitterRatio").value = "0";
       computeModel();
     });
+    function parseCoordsText(text) {
+  return text
+    .split(/\s+/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(pair => {
+      const parts = pair.split(",").map(Number);
+      if (parts.length < 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) return null;
+      return { lon: parts[0], lat: parts[1] };
+    })
+    .filter(Boolean);
+}
+
+function parseKmlPolygon(kmlText) {
+  const doc = new DOMParser().parseFromString(kmlText, "application/xml");
+  const coordNode = doc.querySelector("Polygon coordinates, LineString coordinates, coordinates");
+  if (!coordNode) return [];
+  return parseCoordsText(coordNode.textContent || "");
+}
+
+function haversineMeters(a, b) {
+  const R = 6371000;
+  const toRad = d => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lon - a.lon);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function computePolygonMetrics(coords) {
+  if (coords.length < 3) return { perimeter: 0, center: coords[0] || { lat: 0, lon: 0 } };
+  let perimeter = 0, sumLat = 0, sumLon = 0;
+  for (let i = 0; i < coords.length; i++) {
+    const curr = coords[i];
+    const next = coords[(i + 1) % coords.length];
+    perimeter += haversineMeters(curr, next);
+    sumLat += curr.lat;
+    sumLon += curr.lon;
+  }
+  return { perimeter, center: { lat: sumLat / coords.length, lon: sumLon / coords.length } };
+}
+
+function applyBlockToPlanner(coords) {
+  if (coords.length < 3) {
+    alert("أدخل 3 نقاط على الأقل لتحديد حدود الكتلة.");
+    return;
+  }
+  const metrics = computePolygonMetrics(coords);
+  const fatPerBlock = Math.max(1, parseInt($("blockFatPerBuilding")?.value || "3", 10));
+
+  state.blocks = state.blocks || [];
+  const blockId = `BLK-${state.blocks.length + 1}`;
+  state.blocks.push({
+    id: blockId,
+    coords,
+    perimeterMeters: Math.round(metrics.perimeter),
+    center: metrics.center,
+    fatCount: fatPerBlock
+  });
+
+  if ($("fatCount")) {
+    $("fatCount").value = String((parseInt($("fatCount").value || "0", 10)) + fatPerBlock);
+  }
+  state.points.push({ id: blockId, lat: metrics.center.lat, lon: metrics.center.lon, fats: fatPerBlock });
+  computeModel();
+}
+
+$("kmlFileInput")?.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const coords = parseKmlPolygon(await file.text());
+  if ($("blockCoords") && coords.length) {
+    $("blockCoords").value = coords.map(c => `${c.lon},${c.lat}`).join("\n");
+  }
+  applyBlockToPlanner(coords);
+});
+
+$("applyBlockBtn")?.addEventListener("click", () => {
+  applyBlockToPlanner(parseCoordsText($("blockCoords")?.value || ""));
+});
+
 
     $("recalcBtn").addEventListener("click", computeModel);
     $("csvBtn").addEventListener("click", exportCsv);
