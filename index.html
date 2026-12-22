@@ -561,7 +561,11 @@ const totalFeederCap = cfg.feederCap * cfg.feederCount;
       lines.push(csvCell("أولاً: جدول الكبلات"));
       lines.push(["المستوى", "السعة", "العدد", "الطول الفعلي", "الطول + الهامش"].map(csvCell).join(","));
       state.cables.forEach((c) => {
-        lines.push([c.level, c.cap, c.count, c.actual, c.withMargin].map(csvCell).join(","));
+        const cfg = typeof getCfg === "function" ? getCfg() : null;
+const isFeeder = String(c.level || "").toLowerCase().includes("feeder") || String(c.level || "").includes("رئيسي");
+const count = isFeeder && cfg ? Math.max(c.count || 1, cfg.feederCount || 1) : c.count;
+lines.push([c.level, c.cap, count, c.actual, c.withMargin].map(csvCell).join(","));
+
       });
 
       lines.push("");
