@@ -723,6 +723,38 @@ $("applyBlockBtn")?.addEventListener("click", () => {
     });
 
     computeModel();
+    (function mountBlockUi() {
+  if ($("applyBlockBtn")) return;
+  const anchor = $("sampleBtn")?.parentElement || document.querySelector(".tab-panel") || document.body;
+  const box = document.createElement("div");
+  box.style.cssText = "margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel-2);";
+  box.innerHTML = `
+    <label for="kmlFileInput">استيراد كتلة (KML):</label>
+    <input type="file" id="kmlFileInput" accept=".kml" />
+    <label for="blockCoords" style="display:block;margin-top:8px;">إحداثيات الكتلة (lon,lat):</label>
+    <textarea id="blockCoords" rows="3" style="width:100%;"></textarea>
+    <label for="blockFatPerBuilding" style="display:block;margin-top:8px;">علب FAT للكتلة:</label>
+    <input type="number" id="blockFatPerBuilding" value="3" min="1" />
+    <button type="button" id="applyBlockBtn" style="margin-top:8px;">تخطيط الكتلة</button>
+  `;
+  anchor.appendChild(box);
+
+  $("kmlFileInput")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const coords = parseKmlPolygon(await file.text());
+    if ($("blockCoords") && coords.length) {
+      $("blockCoords").value = coords.map(c => `${c.lon},${c.lat}`).join("\n");
+    }
+    applyBlockToPlanner(coords);
+  });
+
+  $("applyBlockBtn")?.addEventListener("click", () => {
+    applyBlockToPlanner(parseCoordsText($("blockCoords")?.value || ""));
+  });
+})();
+computeModel();
+    
   </script>
 </body>
 </html>
