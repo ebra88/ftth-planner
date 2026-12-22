@@ -645,6 +645,33 @@ function parseKmlPolygon(kmlText) {
   if (!coordNode) return [];
   return parseCoordsText(coordNode.textContent || "");
 }
+function parseKmlBuildings(kmlText) {
+  const doc = new DOMParser().parseFromString(kmlText, "application/xml");
+  const placemarks = Array.from(doc.querySelectorAll("Placemark"));
+  const buildings = [];
+
+  for (const pm of placemarks) {
+    const coordNode = pm.querySelector("coordinates");
+    if (!coordNode) continue;
+    const coords = parseCoordsText(coordNode.textContent || "");
+    if (!coords.length) continue;
+
+    let sumLat = 0, sumLon = 0;
+    for (const c of coords) { sumLat += c.lat; sumLon += c.lon; }
+
+    const typeText = (pm.textContent || "").toLowerCase();
+    const isApartments = typeText.includes("apartments");
+    const suggestedFats = isApartments ? 2 : 1;
+
+    buildings.push({
+      name: pm.querySelector("name")?.textContent?.trim() || "BLD",
+      lat: sumLat / coords.length,
+      lon: sumLon / coords.length,
+      suggestedFats
+    });
+  }
+  return buildings;
+}
 
 function haversineMeters(a, b) {
   const R = 6371000;
@@ -698,12 +725,46 @@ function applyBlockToPlanner(coords) {
 $("kmlFileInput")?.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  const coords = parseKmlPolygon(await file.text());
+  const xmlText = await file.text();
+  const buildings = parseKmlBuildings(xmlText);
+
+  if (buildings.length > 1) {
+    const mult = Math.max(1, parseInt($("blockFatPerBuilding")?.value || "1", 10));
+    const totalFats = buildings.reduce((sum, b) => sum + b.suggestedFats * mult, 0);
+
+    state.blocks = state.blocks || [];
+    state.blocks.push({
+      id: `KML-${state.blocks.length + 1}`,
+      buildingsCount: buildings.length,
+      fatCount: totalFats
+    });
+
+    state.points = (state.points || []).concat(
+      buildings.map((b, i) => ({
+        id: `BLD-${i + 1}`,
+        lat: b.lat,
+        lon: b.lon,
+        fats: b.suggestedFats * mult
+      }))
+    );
+
+    if ($("fatCount")) {
+      $("fatCount").value = String((parseInt($("fatCount").value || "0", 10)) + totalFats);
+    }
+    if ($("blockCoords")) {
+      $("blockCoords").value = buildings.map(b => `${b.lon.toFixed(6)},${b.lat.toFixed(6)}`).join("\n");
+    }
+    computeModel();
+    return;
+  }
+
+  const coords = parseKmlPolygon(xmlText);
   if ($("blockCoords") && coords.length) {
     $("blockCoords").value = coords.map(c => `${c.lon},${c.lat}`).join("\n");
   }
   applyBlockToPlanner(coords);
 });
+
 
 $("applyBlockBtn")?.addEventListener("click", () => {
   applyBlockToPlanner(parseCoordsText($("blockCoords")?.value || ""));
