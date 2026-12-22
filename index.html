@@ -352,10 +352,12 @@
 
       const chamberCount = Math.max(1, Math.ceil(cfg.fatCount / cfg.fatsPerChamber));
       const usedFibers = cfg.fatCount * cfg.branchCap;
+const totalFeederCap = cfg.feederCap * cfg.feederCount;
 
       const alerts = [];
-      if (usedFibers > cfg.feederCap) {
-        alerts.push(`تحذير: الألياف المطلوبة (${usedFibers}F) تتجاوز سعة الكبل الرئيسي (${cfg.feederCap}F).`);
+      if (usedFibers > totalFeederCap) {
+        alerts.push(`تحذير: الألياف المطلوبة (${usedFibers}F) تتجاوز سعة الكوابل الرئيسية (${totalFeederCap}F / ${cfg.feederCount}×${cfg.feederCap}F).`);
+
       }
       if (cfg.fatsPerChamber * cfg.branchCap > cfg.distCap) {
         alerts.push(`ملاحظة: ألياف الغرفة الواحدة (${cfg.fatsPerChamber * cfg.branchCap}F) تتجاوز سعة كبل التوزيع (${cfg.distCap}F).`);
