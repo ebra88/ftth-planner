@@ -927,7 +927,42 @@ function renderGeoMapFromBuildings(buildings) {
     }).addTo(geoMapInstance);
     geoLayerGroup = L.layerGroup().addTo(geoMapInstance);
   }
-if (geoMapInstance && geoMapInstance.pm && !geoMapInstance._pmReady) {
+  if (geoMapInstance && !geoMapInstance._pmReady) {
+    if (geoMapInstance.pm && typeof geoMapInstance.pm.addControls === "function") {
+      geoMapInstance._pmReady = true;
+
+      geoMapInstance.pm.addControls({
+        position: "topleft",
+        drawPolygon: true,
+        drawPolyline: true,
+        drawRectangle: false,
+        drawCircle: false,
+        drawCircleMarker: false,
+        drawMarker: false,
+        editMode: true,
+        dragMode: false,
+        cutPolygon: false,
+        removalMode: true
+      });
+
+      geoMapInstance.on("pm:create", (e) => {
+        if (e.shape !== "Polygon") return;
+        const ring = e.layer.getLatLngs()[0] || [];
+        const lines = ring.map(pt => `${pt.lng.toFixed(6)},${pt.lat.toFixed(6)}`);
+        const box = document.getElementById("blockCoords");
+        if (box) {
+          box.value = lines.join("\n");
+          box.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+    } else {
+      console.warn("Leaflet-Geoman غير محمّل على الخريطة", {
+        hasLPM: !!window.L?.PM,
+        hasMapPM: !!geoMapInstance.pm
+      });
+    }
+  }
+
   geoMapInstance._pmReady = true;
 
   geoMapInstance.pm.addControls({
