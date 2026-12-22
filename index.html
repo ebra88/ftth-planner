@@ -727,7 +727,9 @@ function applyBlockToPlanner(coords) {
   computeModel();
 }
 
-$("kmlFileInput")?.addEventListener("change", async (e) => {
+const kmlEl = $("kmlInput") || $("kmlFileInput");
+kmlEl?.addEventListener("change", async (e) => {
+
   const file = e.target.files?.[0];
   if (!file) return;
   const xmlText = await file.text();
@@ -902,7 +904,11 @@ let geoLayerGroup = null;
 
 function renderGeoMapFromBuildings(buildings) {
   const container = document.getElementById("geoMap");
-  if (!container || !window.L || !Array.isArray(buildings) || !buildings.length) return;
+  if (!container || !Array.isArray(buildings) || !buildings.length) return;
+  if (!window.L) {
+    console.warn("Leaflet لم يتم تحميله");
+    return;
+  }
 
   container.style.display = "block";
 
