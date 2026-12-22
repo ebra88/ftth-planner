@@ -411,7 +411,9 @@ const totalFeederCap = cfg.feederCap * cfg.feederCount;
         {
           level: "Feeder (من OLT)",
           cap: `${cfg.feederCap}F`,
-          count: 1,
+          count: cfg.feederCount,
+
+
           actual: feederActual,
           withMargin: Math.round(feederActual * factor)
         },
