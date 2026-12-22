@@ -187,6 +187,10 @@
           <option value="288">288F</option>
         </select>
       </div>
+    <div class="field">
+  <label for="feederCount">عدد كوابل Feeder من OLT</label>
+  <input id="feederCount" type="number" min="1" value="1" />
+    </div>
       <div class="field">
         <label for="distCap">كبل التوزيع بين الوصلات (Distribution)</label>
         <select id="distCap">
@@ -327,7 +331,8 @@
 
     function getCfg() {
       return {
-        feederCap: Number($("feederCap").value) || 144,
+              feederCap: Number($("feederCap").value) || 144,
+      feederCount: Math.max(1, Number($("feederCount").value) || 1),
         distCap: Number($("distCap").value) || 36,
         branchCap: Math.max(1, Number($("branchCap").value) || 4),
         fatCap: Math.max(1, Number($("fatCap").value) || 16),
