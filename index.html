@@ -1,1021 +1,1525 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.16.0/dist/leaflet-geoman.css" />
-<script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.16.0/dist/leaflet-geoman.umd.js"></script>
-
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#0f172a">
-  <title>FTTH Planner — مخطط شبكات الألياف الضوئية</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #162032;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --feeder: #38bdf8;
-      --dist: #2dd4bf;
-      --branch: #c084fc;
-      --chamber: #f59e0b;
-      --danger: #ef4444;
-      --ok: #22c55e;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    header {
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 18px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
-    }
-    header h1 { margin: 0; font-size: 1.15rem; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
-    button, label.btn {
-      background: #0ea5e9;
-      color: #fff;
-      border: 0;
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.88rem;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    button.secondary { background: #334155; }
-    button.success { background: #16a34a; }
-    input[type="file"] { display: none; }
-
-    .layout {
-      display: grid;
-      grid-template-columns: 320px 1fr;
-      gap: 14px;
-      padding: 14px;
-      max-width: 1400px;
-      margin: 0 auto;
-    }
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-    }
-    .card h2 { margin: 0 0 10px; font-size: 1rem; color: var(--feeder); }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
-    .field input, .field select {
-      width: 100%;
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px;
-      font-size: 0.9rem;
-    }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .kpi {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-    .kpi .val { font-size: 1.25rem; font-weight: 700; }
-    .kpi .lbl { font-size: 0.78rem; color: var(--muted); }
-    .alert {
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid var(--danger);
-      color: #fecaca;
-      padding: 10px 12px;
-      border-radius: 10px;
-      margin-bottom: 12px;
-      display: none;
-      font-size: 0.88rem;
-    }
-    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .tab {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 7px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.86rem;
-    }
-    .tab.active { background: #0284c7; color: #fff; border-color: #0284c7; }
-    .svg-wrap {
-      position: relative;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      min-height: 360px;
-    }
-    svg { width: 100%; height: 390px; display: block; }
-    .popup {
-      position: absolute;
-      bottom: 10px;
-      right: 10px;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid var(--chamber);
-      border-radius: 10px;
-      padding: 10px 12px;
-      max-width: 320px;
-      display: none;
-      font-size: 0.82rem;
-      z-index: 5;
-    }
-    .popup.show { display: block; }
-    .popup .close {
-      float: left;
-      background: transparent;
-      color: var(--text);
-      padding: 0 4px;
-      font-size: 1rem;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-    th, td {
-      border-bottom: 1px solid var(--border);
-      padding: 8px;
-      text-align: right;
-    }
-    th { color: var(--muted); background: var(--panel-2); }
-    .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-left: 5px; }
-        .leaflet-pm-toolbar {
-      z-index: 1000 !important;
-      direction: ltr;
-    }
-
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FTTH Planner — مخطط شبكات الألياف الضوئية</title>
+<link rel="manifest" href="./manifest.json" />
+<meta name="theme-color" content="#0f172a" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.16.0/dist/leaflet-geoman.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#0f172a;--panel:#1e293b;--panel-2:#162032;--text:#f8fafc;--muted:#94a3b8;--border:#334155;--feeder:#38bdf8;--dist:#2dd4bf;--branch:#c084fc;--chamber:#f59e0b;--danger:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+header{background:var(--panel);border-bottom:1px solid var(--border);padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:1.15rem}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px}
+button,label.btn{background:#0ea5e9;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:.88rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button.secondary,label.secondary{background:#334155}
+button.success{background:#16a34a}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.layout{display:grid;grid-template-columns:320px 1fr;gap:14px;padding:14px;max-width:1400px;margin:0 auto}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;min-width:0}
+.card h2{margin:0 0 10px;font-size:1rem;color:var(--feeder)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;font-size:.9rem}
+.block-box{margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel-2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.kpi .val{font-size:1.25rem;font-weight:700}
+.kpi .lbl{font-size:.78rem;color:var(--muted)}
+.alert{background:rgba(239,68,68,.14);border:1px solid var(--danger);color:#fecaca;padding:10px 12px;border-radius:10px;margin-bottom:12px;display:none;font-size:.88rem}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tab{background:var(--panel-2);border:1px solid var(--border);color:var(--muted);padding:7px 12px;border-radius:8px;cursor:pointer;font-size:.86rem}
+.tab.active{background:#0284c7;color:#fff;border-color:#0284c7}
+.svg-wrap{direction:ltr;position:relative;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;overflow:auto;max-height:80vh;margin-top:6px}
+svg{height:390px;display:block}
+.popup{direction:rtl;position:fixed;bottom:10px;right:10px;background:rgba(15,23,42,.96);border:1px solid var(--chamber);border-radius:10px;padding:10px 12px;max-width:320px;display:none;font-size:.82rem;z-index:2000}
+.popup.show{display:block}
+.popup .close{float:left;background:transparent;padding:0 4px;font-size:1rem}
+table{width:100%;border-collapse:collapse;font-size:.84rem}
+th,td{border-bottom:1px solid var(--border);padding:8px;text-align:right}
+th{color:var(--muted);background:var(--panel-2)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;color:var(--muted);margin-top:8px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:5px}
+.leaflet-pm-toolbar{z-index:1000!important;direction:ltr}
+#geoMap{height:360px;width:100%;border-radius:10px;direction:ltr}
+#printArea{display:none}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body>*:not(#printArea){display:none!important}
+  body{background:#fff!important}
+  #printArea{display:block!important;color:#000;background:#fff;direction:rtl;font-family:system-ui,"Segoe UI",Tahoma,sans-serif}
+  #printArea .pa-svg{background:#0f172a;border-radius:8px;padding:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printArea svg{width:100%!important;height:auto!important;max-height:160mm;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
 </head>
 <body>
-  <header>
-    <h1>مخطط شبكات FTTH (غرف توزيع تلقائية + BOM)</h1>
-    <div class="toolbar">
-      <label class="btn secondary">
-        رفع ملف KML
-        <input type="file" id="kmlInput" accept=".kml,.xml" />
-      </label>
-      <button type="button" class="secondary" id="sampleBtn">بيانات نموذجية</button>
-      <button type="button" class="success" id="csvBtn">تصدير CSV</button>
+<header>
+  <h1>مخطط شبكات FTTH (غرف توزيع تلقائية + BOM)</h1>
+  <div class="toolbar">
+    <label class="btn secondary">رفع ملف KML<input type="file" id="kmlInput" /></label>
+    <button type="button" class="secondary" id="sampleBtn">بيانات نموذجية</button>
+    <button type="button" class="success" id="csvBtn">تصدير CSV</button>
+  </div>
+</header>
+
+<div class="layout">
+<aside class="card">
+  <h2>إعدادات الشبكة</h2>
+  <div class="field"><label for="feederCap">الكبل الرئيسي من OLT (Feeder)</label>
+    <select id="feederCap"><option value="96">96F</option><option value="144" selected>144F</option><option value="288">288F</option></select></div>
+  <div class="field"><label for="feederCount">عدد كوابل Feeder من OLT</label>
+    <input id="feederCount" type="number" min="1" value="1" /></div>
+  <div class="field"><label for="distCap">كبل التوزيع الافتراضي بين الوصلات</label>
+    <select id="distCap"><option value="12">12F</option><option value="36" selected>36F</option><option value="96">96F</option></select></div>
+  <div class="grid-2" style="margin-bottom:6px">
+    <button type="button" id="capAutoBtn" class="secondary">ضبط السعات تلقائياً</button>
+    <button type="button" id="capResetBtn" class="secondary">كل المقاطع = الافتراضي</button>
+  </div>
+  <div class="legend" style="margin:0 0 10px">لتغيير سعة مقطع واحد اضغط على سعته في المخطط السفلي (12 ← 36 ← 96). الإطار الأصفر = سعة معدّلة.</div>
+  <div class="grid-2">
+    <div class="field"><label for="branchCap">الكبل الفرعي للعلبة</label><input type="number" id="branchCap" value="4" min="1" max="24" /></div>
+    <div class="field"><label for="fatCap">سعة العلبة (FAT)</label><input type="number" id="fatCap" value="16" min="4" max="64" /></div>
+  </div>
+  <div class="grid-2">
+    <div class="field"><label for="fatCount">عدد العلب (FAT)</label><input type="number" id="fatCount" value="12" min="1" max="300" /></div>
+    <div class="field"><label for="marginPct">هامش الطول (%)</label><input type="number" id="marginPct" value="15" min="0" max="100" /></div>
+  </div>
+  <div class="grid-2">
+    <div class="field"><label for="fatsPerChamber">علب لكل غرفة توزيع</label><input type="number" id="fatsPerChamber" value="3" min="1" max="12" /></div>
+    <div class="field"><label for="splitterRatio">نسبة التقسيم (اختياري)</label><input type="number" id="splitterRatio" value="0" min="0" max="64" /></div>
+  </div>
+  <div class="grid-2">
+    <div class="field"><label for="avgFeederLen">طول Feeder الواحد (م)</label><input type="number" id="avgFeederLen" value="650" min="10" step="10" /></div>
+    <div class="field"><label for="avgDistSegLen">متوسط مقطع التوزيع (م)</label><input type="number" id="avgDistSegLen" value="140" min="10" step="10" /></div>
+  </div>
+  <div class="field"><label for="avgBranchLen">متوسط كبل فرعي (م)</label><input type="number" id="avgBranchLen" value="55" min="5" step="5" /></div>
+  <div class="field"><label for="planMode">وضع التخطيط</label>
+    <select id="planMode"><option value="auto">تلقائي</option><option value="manual">يدوي (أضع الغرف والعلب بنفسي)</option></select></div>
+  <div id="manualBox" class="block-box" style="display:none;margin:0 0 12px">
+    <div class="grid-2">
+      <button type="button" id="toolCh">＋ غرفة CH</button>
+      <button type="button" id="toolFat">＋ علبة FAT</button>
     </div>
-  </header>
-
-  <div class="layout">
-    <aside class="card">
-      <h2>إعدادات الشبكة</h2>
-      <div class="field">
-        <label for="feederCap">الكبل الرئيسي من OLT (Feeder)</label>
-        <select id="feederCap">
-          <option value="96">96F</option>
-          <option value="144" selected>144F</option>
-          <option value="288">288F</option>
-        </select>
-      </div>
-    <div class="field">
-  <label for="feederCount">عدد كوابل Feeder من OLT</label>
-  <input id="feederCount" type="number" min="1" value="1" />
+    <div class="grid-2" style="margin-top:8px">
+      <button type="button" id="toolC8">＋ وصلة 8 منفذ</button>
+      <button type="button" id="toolC6">＋ وصلة 6 منفذ</button>
     </div>
-      <div class="field">
-        <label for="distCap">كبل التوزيع بين الوصلات (Distribution)</label>
-        <select id="distCap">
-          <option value="12">12F</option>
-          <option value="36" selected>36F</option>
-          <option value="96">96F</option>
-        </select>
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <label for="branchCap">الكبل الفرعي للعلبة</label>
-          <input type="number" id="branchCap" value="4" min="1" max="24" />
-        </div>
-        <div class="field">
-          <label for="fatCap">سعة العلبة (FAT)</label>
-          <input type="number" id="fatCap" value="16" min="4" max="64" />
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <label for="fatCount">عدد العلب (FAT)</label>
-          <input type="number" id="fatCount" value="12" min="1" max="300" />
-        </div>
-        <div class="field">
-          <label for="marginPct">هامش الطول (%)</label>
-          <input type="number" id="marginPct" value="15" min="0" max="100" />
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <label for="fatsPerChamber">علب لكل غرفة توزيع</label>
-          <input type="number" id="fatsPerChamber" value="3" min="1" max="12" />
-        </div>
-        <div class="field">
-          <label for="splitterRatio">نسبة التقسيم (اختياري)</label>
-          <input type="number" id="splitterRatio" value="0" min="0" max="64" />
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <label for="avgFeederLen">طول Feeder الفعلي (م)</label>
-          <input type="number" id="avgFeederLen" value="650" min="10" step="10" />
-        </div>
-        <div class="field">
-          <label for="avgDistSegLen">متوسط مقطع التوزيع (م)</label>
-          <input type="number" id="avgDistSegLen" value="140" min="10" step="10" />
-        </div>
-      </div>
-      <div class="field">
-        <label for="avgBranchLen">متوسط كبل فرعي 4F (م)</label>
-        <input type="number" id="avgBranchLen" value="55" min="5" step="5" />
-      </div>
-      <button type="button" id="recalcBtn" style="width:100%;">تحديث الحسابات والمخطط</button>
-    </aside>
+    <div class="field" style="margin:8px 0 0"><label for="maxBetween">أقصى عدد علب بين غرفتين متجاورتين (تنبيه)</label><input type="number" id="maxBetween" value="3" min="1" max="24" /></div>
+    <div class="legend" style="margin:8px 0">اضغط الأداة ثم انقر الخريطة: غرفة في كل نقطة توزيع، وعلبة عند مدخل كل مبنى. اسحب العلامة لتحريكها واضغطها للحذف. تتصل كل علبة بأقرب غرفة، وتسلسل الغرف حسب ترتيب وضعها.</div>
+    <button type="button" id="manualClearBtn" class="secondary" style="width:100%">مسح التخطيط اليدوي</button>
+  </div>
+  <div class="grid-2" style="margin-bottom:10px">
+    <button type="button" id="oltBtn">📍 تحديد موقع OLT</button>
+    <button type="button" id="oltClearBtn" class="secondary">إزالة OLT</button>
+  </div>
+  <div class="field"><label style="display:flex;align-items:center;gap:8px;color:var(--text)">
+    <input type="checkbox" id="streetRoute" checked style="width:auto" /> تتبع الشوارع في مسار التوزيع (يحتاج إنترنت)</label></div>
+  <button type="button" id="recalcBtn" style="width:100%">تحديث الحسابات والمخطط</button>
 
-    <main class="card">
-      <div id="alertBox" class="alert"></div>
-      <div class="kpis" id="kpiGrid"></div>
+  <div class="block-box">
+    <div class="field"><label for="kmlPaste">بديل رفع الملف: الصق نص KML هنا</label>
+      <textarea id="kmlPaste" rows="3"></textarea>
+      <button type="button" id="kmlPasteBtn" class="secondary" style="width:100%;margin-top:6px">تحليل نص KML</button></div>
+    <div class="field"><label for="blockCoords">إحداثيات الكتلة (lon,lat) — أو ارسم مضلعاً على الخريطة</label>
+      <textarea id="blockCoords" rows="3"></textarea></div>
+    <div class="field"><label for="blockFatPerBuilding">علب FAT لكل مبنى / للكتلة</label>
+      <input type="number" id="blockFatPerBuilding" value="1" min="1" /></div>
+    <button type="button" id="applyBlockBtn" style="width:100%">تخطيط الكتلة</button>
+  </div>
+  <div class="block-box">
+    <div class="legend" style="margin:0 0 8px;color:var(--text);font-weight:600">طبقات GIS / CAD</div>
+    <div class="field"><label for="utmZone">منطقة UTM (شمال) — 37 لدمشق وحلب</label><input type="number" id="utmZone" value="37" min="1" max="60" /></div>
+    <div class="grid-2">
+      <button type="button" id="expGeo">تصدير GeoJSON</button>
+      <button type="button" id="expKml">تصدير KML</button>
+    </div>
+    <button type="button" id="expDxf" style="width:100%;margin-top:6px">تصدير DXF (AutoCAD) بالمتر</button>
+    <div class="legend" style="margin:12px 0 6px">استيراد شوارع: GeoJSON / KML / DXF</div>
+    <label class="btn secondary" style="justify-content:center;width:100%">📂 اختيار ملف<input type="file" id="gisInput" /></label>
+    <textarea id="gisPaste" rows="2" placeholder="أو الصق النص هنا" style="width:100%;margin-top:6px;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px"></textarea>
+    <div class="grid-2" style="margin-top:6px">
+      <button type="button" id="gisPasteBtn" class="secondary">استيراد النص</button>
+      <button type="button" id="drawStreetBtn" class="secondary">✏️ رسم شارع</button>
+    </div>
+    <div class="legend" style="margin-top:8px;align-items:center">عدد الشوارع: <b id="streetCount">0</b>
+      <button type="button" id="clearStreetsBtn" class="secondary" style="padding:2px 10px">مسح</button></div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:.85rem"><input type="checkbox" id="privEngine" style="width:auto" /> محرك مسارات خاص على شوارعي (بلا خوادم عامة)</label>
+  </div>
+  <div class="block-box">
+    <div class="legend" style="margin:0 0 8px">الحفظ التلقائي يعمل في هذا المتصفح. للنسخ الاحتياطي أو النقل لجهاز آخر نزّل ملف المشروع.</div>
+    <div class="grid-2">
+      <button type="button" id="saveFileBtn" class="success">💾 تنزيل المشروع</button>
+      <label class="btn secondary" style="justify-content:center">📂 فتح مشروع<input type="file" id="projectInput" /></label>
+    </div>
+    <textarea id="projectPaste" rows="2" placeholder="أو الصق نص المشروع (JSON) هنا" style="width:100%;margin-top:8px;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px"></textarea>
+    <div class="grid-2" style="margin-top:6px">
+      <button type="button" id="projectPasteBtn" class="secondary">استعادة من النص</button>
+      <button type="button" id="projectCopyBtn" class="secondary">نسخ نص المشروع</button>
+    </div>
+    <button type="button" id="projectResetBtn" class="secondary" style="width:100%;margin-top:6px">مشروع جديد (مسح الحفظ)</button>
+  </div>
+</aside>
 
-      <div class="tabs">
-        <button type="button" class="tab active" data-tab="mapTab">المخطط التفاعلي</button>
-        <button type="button" class="tab" data-tab="chambersTab">غرف التوزيع (CH)</button>
-        <button type="button" class="tab" data-tab="cablesTab">جدول الكبلات</button>
-        <button type="button" class="tab" data-tab="bomTab">ملخص الكميات (BOM)</button>
-      </div>
-
-      <section id="mapTab" class="tab-panel">
-        <div id="geoMap" style="height: 360px; width: 100%; border-radius: 10px; margin-top: 12px; display: none;"></div>
-        
-        <div class="svg-wrap">
-          <svg id="netSvg" viewBox="0 0 900 390"></svg>
-          <div id="chamberPopup" class="popup"></div>
-        </div>
-        <div class="legend">
-          <span><i class="dot" style="background:var(--feeder)"></i>Feeder (OLT)</span>
-          <span><i class="dot" style="background:var(--dist)"></i>Distribution</span>
-          <span><i class="dot" style="background:var(--branch)"></i>Branch (4F)</span>
-          <span><i class="dot" style="background:var(--chamber)"></i>غرفة توزيع (CH)</span>
-        </div>
-      </section>
-
-      <section id="chambersTab" class="tab-panel" style="display:none; overflow:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>الغرفة</th>
-              <th>الإحداثيات (Lat, Lon)</th>
-              <th>الكبلات الداخلة والخارجة</th>
-              <th>الوصلات (Splices)</th>
-              <th>العلب المخدومة</th>
-            </tr>
-          </thead>
-          <tbody id="chambersBody"></tbody>
-        </table>
-      </section>
-
-      <section id="cablesTab" class="tab-panel" style="display:none; overflow:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>المستوى</th>
-              <th>السعة</th>
-              <th>العدد / المقاطع</th>
-              <th>الطول الفعلي (م)</th>
-              <th>الطول + الهامش (م)</th>
-            </tr>
-          </thead>
-          <tbody id="cablesBody"></tbody>
-        </table>
-      </section>
-
-      <section id="bomTab" class="tab-panel" style="display:none; overflow:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>البند</th>
-              <th>الكمية</th>
-              <th>الوحدة</th>
-              <th>ملاحظات</th>
-            </tr>
-          </thead>
-          <tbody id="bomBody"></tbody>
-        </table>
-      </section>
-    </main>
+<main class="card">
+  <div id="alertBox" class="alert"></div>
+  <div id="exceptBox" class="alert" style="border-color:#a78bfa;background:rgba(167,139,250,.12);color:#ddd6fe"></div>
+  <div class="kpis" id="kpiGrid"></div>
+  <div class="tabs">
+    <button type="button" class="tab active" data-tab="mapTab">المخطط التفاعلي</button>
+    <button type="button" class="tab" data-tab="chambersTab">غرف التوزيع (CH)</button>
+    <button type="button" class="tab" data-tab="cablesTab">جدول الكبلات</button>
+    <button type="button" class="tab" data-tab="bomTab">ملخص الكميات (BOM)</button>
   </div>
 
-  <script>
-    const state = {
-      points: [],
-      chambers: [],
-      cables: [],
-      bom: []
-    };
+  <section id="mapTab" class="tab-panel">
+    <div id="geoMap"></div>
+    <div id="mapNote" class="legend" style="color:#fecaca"></div>
+    <div id="routeNote" class="legend" style="color:#86efac"></div>
+    <div class="legend" style="margin-top:12px;align-items:center">
+      <span>تكبير المخطط:</span>
+      <button type="button" class="secondary" id="svgZoomOut" style="padding:4px 14px">−</button>
+      <span id="svgZoomLbl">100%</span>
+      <button type="button" class="secondary" id="svgZoomIn" style="padding:4px 14px">＋</button>
+      <button type="button" class="success" id="svgPdfBtn" style="padding:4px 12px">📄 تصدير PDF</button>
+      <button type="button" class="secondary" id="svgPngBtn" style="padding:4px 12px">🖼 PNG</button>
+    </div>
+    <div class="svg-wrap">
+      <svg id="netSvg" viewBox="0 0 900 390"></svg>
+      <div id="chamberPopup" class="popup"></div>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--feeder)"></i>Feeder (OLT)</span>
+      <span><i class="dot" style="background:var(--dist)"></i>Distribution</span>
+      <span><i class="dot" style="background:var(--branch)"></i>Branch</span>
+      <span><i class="dot" style="background:var(--chamber)"></i>غرفة توزيع (CH)</span>
+    </div>
+  </section>
 
-    const $ = (id) => document.getElementById(id);
-    const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (m) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[m]));
+  <section id="chambersTab" class="tab-panel" style="display:none;overflow:auto">
+    <table><thead><tr><th>الغرفة</th><th>الإحداثيات</th><th>الكبلات</th><th>الوصلات</th><th>العلب</th><th>Closures</th></tr></thead><tbody id="chambersBody"></tbody></table>
+  </section>
+  <section id="cablesTab" class="tab-panel" style="display:none;overflow:auto">
+    <table><thead><tr><th>المستوى</th><th>السعة</th><th>العدد</th><th>الطول الفعلي (م)</th><th>+ الهامش (م)</th></tr></thead><tbody id="cablesBody"></tbody></table>
+  </section>
+  <section id="bomTab" class="tab-panel" style="display:none;overflow:auto">
+    <table><thead><tr><th>البند</th><th>الكمية</th><th>الوحدة</th><th>ملاحظات</th></tr></thead><tbody id="bomBody"></tbody></table>
+  </section>
+</main>
+</div>
 
-    function getCfg() {
-      return {
-              feederCap: Number($("feederCap").value) || 144,
-      feederCount: Math.max(1, Number($("feederCount").value) || 1),
-        distCap: Number($("distCap").value) || 36,
-        branchCap: Math.max(1, Number($("branchCap").value) || 4),
-        fatCap: Math.max(1, Number($("fatCap").value) || 16),
-        fatCount: Math.max(1, Number($("fatCount").value) || 12),
-        marginPct: Math.max(0, Number($("marginPct").value) || 15),
-        fatsPerChamber: Math.max(1, Number($("fatsPerChamber").value) || 3),
-        splitterRatio: Math.max(0, Number($("splitterRatio").value) || 0),
-        avgFeederLen: Math.max(1, Number($("avgFeederLen").value) || 650),
-        avgDistSegLen: Math.max(1, Number($("avgDistSegLen").value) || 140),
-        avgBranchLen: Math.max(1, Number($("avgBranchLen").value) || 55)
-      };
-    }
+<div id="printArea"></div>
+<script>
+const state = { points: [], blocks: [], chambers: [], cables: [], bom: [], mode: "auto", mChambers: [], mFats: [], mClosures: [], tool: null, branchCache: {}, svgZoom: 1, segCaps: {}, allowed: {}, streets: [], graph: null };
+const newUid = () => "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const hasData = () => state.points.length > 0 || (state.mode === "manual" && state.mChambers.length > 0);
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (m) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+// يسمح بالقيمة 0 (بدل || التي تحوّلها إلى الافتراضي)
+const num = (id, d, min = -Infinity) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? Math.max(min, v) : d; };
 
-    function computeModel() {
-      const cfg = getCfg();
-      const factor = 1 + cfg.marginPct / 100;
-
-      const chamberCount = Math.max(1, Math.ceil(cfg.fatCount / cfg.fatsPerChamber));
-      const usedFibers = cfg.fatCount * cfg.branchCap;
-const totalFeederCap = cfg.feederCap * cfg.feederCount;
-
-      const alerts = [];
-      if (usedFibers > totalFeederCap) {
-        alerts.push(`تحذير: الألياف المطلوبة (${usedFibers}F) تتجاوز سعة الكوابل الرئيسية (${totalFeederCap}F / ${cfg.feederCount}×${cfg.feederCap}F).`);
-
-      }
-      if (cfg.fatsPerChamber * cfg.branchCap > cfg.distCap) {
-        alerts.push(`ملاحظة: ألياف الغرفة الواحدة (${cfg.fatsPerChamber * cfg.branchCap}F) تتجاوز سعة كبل التوزيع (${cfg.distCap}F).`);
-      }
-
-      const alertBox = $("alertBox");
-      if (alerts.length) {
-        alertBox.textContent = alerts.join(" | ");
-        alertBox.style.display = "block";
-      } else {
-        alertBox.style.display = "none";
-      }
-
-      const baseLat = 36.2021;
-      const baseLon = 37.1343;
-      state.chambers = [];
-      let remainingFats = cfg.fatCount;
-
-      for (let i = 0; i < chamberCount; i++) {
-        const fatsHere = Math.min(cfg.fatsPerChamber, remainingFats);
-        remainingFats -= fatsHere;
-        const chId = `CH-${String(i + 1).padStart(2, "0")}`;
-        const pt = state.points[i];
-        const lat = pt ? pt.lat : baseLat + i * 0.0007;
-        const lon = pt ? pt.lon : baseLon + i * 0.0009;
-        const splices = fatsHere * cfg.branchCap + cfg.branchCap;
-        const nextCable = i < chamberCount - 1 ? `${cfg.distCap}F` : "نهاية المسار";
-        const cablesSummary = `دخول ${i === 0 ? cfg.feederCap + "F" : cfg.distCap + "F"} ← خروج ${nextCable} + ${fatsHere}×${cfg.branchCap}F`;
-        const fatsServed = Array.from({ length: fatsHere }, (_, k) => {
-          const idx = i * cfg.fatsPerChamber + k + 1;
-          return `FAT-${String(idx).padStart(2, "0")}`;
-        }).join(", ");
-
-        state.chambers.push({
-          id: chId,
-          lat,
-          lon,
-          fatsHere,
-          splices,
-          cablesSummary,
-          fatsServed
-        });
-      }
-
-      const distSegments = Math.max(0, chamberCount - 1);
-      const feederActual = cfg.avgFeederLen;
-      const distActual = distSegments * cfg.avgDistSegLen;
-      const branchActual = cfg.fatCount * cfg.avgBranchLen;
-
-      state.cables = [
-        {
-          level: "Feeder (من OLT)",
-          cap: `${cfg.feederCap}F`,
-          count: cfg.feederCount,
-
-
-          actual: feederActual,
-          withMargin: Math.round(feederActual * factor)
-        },
-        {
-          level: "Distribution (بين الوصلات)",
-          cap: `${cfg.distCap}F`,
-          count: distSegments,
-          actual: distActual,
-          withMargin: Math.round(distActual * factor)
-        },
-        {
-          level: "Branch (نحو العلبة)",
-          cap: `${cfg.branchCap}F`,
-          count: cfg.fatCount,
-          actual: branchActual,
-          withMargin: Math.round(branchActual * factor)
-        }
-      ];
-
-      const totalSplices = state.chambers.reduce((acc, c) => acc + c.splices, 0);
-      const totalPorts = cfg.fatCount * cfg.fatCap;
-
-      state.bom = [
-        { item: `كبل رئيسي Feeder (${cfg.feederCap}F)`, qty: Math.round(feederActual * factor), unit: "م", notes: `هامش ${cfg.marginPct}%` },
-        { item: `كبل توزيع Distribution (${cfg.distCap}F)`, qty: Math.round(distActual * factor), unit: "م", notes: `${distSegments} مقطع` },
-        { item: `كبل فرعي Branch (${cfg.branchCap}F)`, qty: Math.round(branchActual * factor), unit: "م", notes: `${cfg.fatCount} مسار` },
-        { item: "غرف توزيع تلقائية (CH)", qty: chamberCount, unit: "غرفة", notes: "ترقيم CH-01 وما بعدها" },
-        { item: `علب توزيع FAT (${cfg.fatCap} منفذ)`, qty: cfg.fatCount, unit: "علبة", notes: `إجمالي ${totalPorts} منفذ` },
-        { item: "وصلات لحام (Fusion Splices)", qty: totalSplices, unit: "وصلة", notes: "بدون منطق تقسيم افتراضي" }
-      ];
-      if (cfg.splitterRatio > 0) {
-        state.bom.push({
-          item: `مقسمات ضوئية (1:${cfg.splitterRatio})`,
-          qty: cfg.fatCount,
-          unit: "مقسم",
-          notes: "مفعّلة يدوياً"
-        });
-      }
-
-      renderAll(cfg, chamberCount, usedFibers, totalSplices);
-    }
-
-    function renderAll(cfg, chamberCount, usedFibers, totalSplices) {
-      $("kpiGrid").innerHTML = `
-        <div class="kpi"><div class="val">${chamberCount}</div><div class="lbl">غرف التوزيع (CH)</div></div>
-        <div class="kpi"><div class="val">${cfg.fatCount}</div><div class="lbl">علب FAT (${cfg.fatCap} منفذ)</div></div>
-        <div class="kpi"><div class="val">${usedFibers} / ${cfg.feederCap}F</div><div class="lbl">استخدام ألياف Feeder</div></div>
-        <div class="kpi"><div class="val">${totalSplices}</div><div class="lbl">إجمالي الوصلات</div></div>
-      `;
-
-      $("chambersBody").innerHTML = state.chambers.map((ch) => `
-        <tr>
-          <td><strong>${escapeHtml(ch.id)}</strong></td>
-          <td>${ch.lat.toFixed(5)}, ${ch.lon.toFixed(5)}</td>
-          <td>${escapeHtml(ch.cablesSummary)}</td>
-          <td>${ch.splices}</td>
-          <td>${escapeHtml(ch.fatsServed)}</td>
-        </tr>
-      `).join("");
-
-      $("cablesBody").innerHTML = state.cables.map((c) => `
-        <tr>
-          <td>${escapeHtml(c.level)}</td>
-          <td>${escapeHtml(c.cap)}</td>
-          <td>${c.count}</td>
-          <td>${c.actual}</td>
-          <td><strong>${c.withMargin}</strong></td>
-        </tr>
-      `).join("");
-
-      $("bomBody").innerHTML = state.bom.map((b) => `
-        <tr>
-          <td>${escapeHtml(b.item)}</td>
-          <td><strong>${b.qty}</strong></td>
-          <td>${escapeHtml(b.unit)}</td>
-          <td>${escapeHtml(b.notes)}</td>
-        </tr>
-      `).join("");
-
-      renderSvg(cfg);
-    }
-
-    function renderSvg(cfg) {
-      const svg = $("netSvg");
-      const popup = $("chamberPopup");
-      popup.classList.remove("show");
-
-      const n = state.chambers.length;
-      const oltX = 70, oltY = 120;
-      const startX = 180;
-      const spanX = Math.max(120, 650 / Math.max(1, n));
-
-      let parts = [];
-      parts.push(`<rect x="${oltX - 36}" y="${oltY - 24}" width="72" height="48" rx="8" fill="#0284c7" />`);
-      parts.push(`<text x="${oltX}" y="${oltY + 5}" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">OLT ${cfg.feederCap}F</text>`);
-
-      state.chambers.forEach((ch, i) => {
-        const cx = startX + i * spanX;
-        const cy = 120;
-        const prevX = i === 0 ? oltX + 36 : startX + (i - 1) * spanX + 22;
-
-        parts.push(`<line x1="${prevX}" y1="${cy}" x2="${cx - 22}" y2="${cy}" stroke="${i === 0 ? "#38bdf8" : "#2dd4bf"}" stroke-width="4" />`);
-        parts.push(`<text x="${(prevX + cx - 22) / 2}" y="${cy - 10}" text-anchor="middle" fill="#cbd5e1" font-size="11">${i === 0 ? (cfg.feederCount > 1 ? cfg.feederCount + "×" : "") + cfg.feederCap + "F" : cfg.distCap + "F"}</text>`);
-
-
-        const fx = cx;
-        const fy = 285;
-        parts.push(`<line x1="${cx}" y1="${cy + 22}" x2="${fx}" y2="${fy - 18}" stroke="#c084fc" stroke-width="2.5" stroke-dasharray="5 3" />`);
-        parts.push(`<text x="${cx + 8}" y="${(cy + fy) / 2}" fill="#e9d5ff" font-size="10">${cfg.branchCap}F</text>`);
-        parts.push(`<rect x="${fx - 38}" y="${fy - 18}" width="76" height="36" rx="6" fill="#312e81" stroke="#c084fc" />`);
-        parts.push(`<text x="${fx}" y="${fy + 4}" text-anchor="middle" fill="#fff" font-size="10">${ch.fatsHere}×FAT</text>`);
-
-        parts.push(`
-          <g class="ch-node" data-ch-idx="${i}" style="cursor:pointer;">
-            <rect x="${cx - 24}" y="${cy - 22}" width="48" height="44" rx="7" fill="#f59e0b" />
-            <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">${escapeHtml(ch.id)}</text>
-          </g>
-        `);
-      });
-
-      svg.innerHTML = parts.join("");
-
-      svg.querySelectorAll(".ch-node").forEach((nodeEl) => {
-        nodeEl.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          const ch = state.chambers[parseInt(nodeEl.getAttribute("data-ch-idx"), 10)];
-          if (!ch) return;
-          popup.innerHTML = `
-            <button type="button" class="close" id="closeChPopup">×</button>
-            <div><strong>${escapeHtml(ch.id)} غرفة التوزيع</strong></div>
-            <div>الإحداثيات: ${ch.lat.toFixed(5)}, ${ch.lon.toFixed(5)}</div>
-            <div>الكبلات: ${escapeHtml(ch.cablesSummary)}</div>
-            <div>الوصلات: ${ch.splices} • العلب: ${escapeHtml(ch.fatsServed)}</div>
-          `;
-          popup.classList.add("show");
-          const closeBtn = $("closeChPopup");
-          if (closeBtn) closeBtn.onclick = () => popup.classList.remove("show");
-        });
-      });
-    }
-
-    function csvCell(v) {
-      return `"${String(v).replace(/"/g, '""')}"`;
-    }
-
-    function exportCsv() {
-      const lines = [];
-      lines.push(csvCell("أولاً: جدول الكبلات"));
-      lines.push(["المستوى", "السعة", "العدد", "الطول الفعلي", "الطول + الهامش"].map(csvCell).join(","));
-      state.cables.forEach((c) => {
-        const cfg = typeof getCfg === "function" ? getCfg() : null;
-const isFeeder = String(c.level || "").toLowerCase().includes("feeder") || String(c.level || "").includes("رئيسي");
-const count = isFeeder && cfg ? Math.max(c.count || 1, cfg.feederCount || 1) : c.count;
-lines.push([c.level, c.cap, count, c.actual, c.withMargin].map(csvCell).join(","));
-
-      });
-
-      lines.push("");
-      lines.push(csvCell("ثانياً: جدول غرف التوزيع التلقائية (CH)"));
-      lines.push(["رقم الغرفة", "خط العرض (Lat)", "خط الطول (Lon)", "الكبلات الداخلة والخارجة", "الوصلات", "العلب المخدومة"].map(csvCell).join(","));
-      state.chambers.forEach((ch) => {
-        lines.push([ch.id, ch.lat.toFixed(6), ch.lon.toFixed(6), ch.cablesSummary, ch.splices, ch.fatsServed].map(csvCell).join(","));
-      });
-
-      lines.push("");
-      lines.push(csvCell("ثالثاً: ملخص الكميات (BOM)"));
-      lines.push(["البند / العنصر", "الكمية", "الوحدة", "الملاحظات"].map(csvCell).join(","));
-      state.bom.forEach((r) => {
-        lines.push([r.item, r.qty, r.unit, r.notes].map(csvCell).join(","));
-      });
-
-      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "ftth_plan_bom.csv";
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    $("kmlInput").addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const text = await file.text();
-      const doc = new DOMParser().parseFromString(text, "text/xml");
-      const coords = Array.from(doc.querySelectorAll("coordinates"));
-      const pts = [];
-      coords.forEach((node) => {
-        node.textContent.trim().split(/\s+/).forEach((tuple) => {
-          const [lon, lat] = tuple.split(",").map(Number);
-          if (!Number.isNaN(lat) && !Number.isNaN(lon)) pts.push({ lat, lon });
-        });
-      });
-      if (pts.length) {
-        state.points = pts;
-        $("fatCount").value = Math.max(1, pts.length);
-      }
-      computeModel();
-    });
-
-    $("sampleBtn").addEventListener("click", () => {
-      state.points = [];
-      $("feederCap").value = "144";
-      $("distCap").value = "36";
-      $("branchCap").value = "4";
-      $("fatCap").value = "16";
-      $("fatCount").value = "12";
-      $("marginPct").value = "15";
-      $("fatsPerChamber").value = "3";
-      $("splitterRatio").value = "0";
-      computeModel();
-    });
-    function parseCoordsText(text) {
-  return text
-    .split(/\s+/)
-    .map(line => line.trim())
-    .filter(Boolean)
-    .map(pair => {
-      const parts = pair.split(",").map(Number);
-      if (parts.length < 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) return null;
-      return { lon: parts[0], lat: parts[1] };
-    })
-    .filter(Boolean);
+function getCfg() {
+  return {
+    feederCap: num("feederCap", 144, 1),
+    feederCount: Math.round(num("feederCount", 1, 1)),
+    distCap: num("distCap", 36, 1),
+    branchCap: Math.round(num("branchCap", 4, 1)),
+    fatCap: Math.round(num("fatCap", 16, 1)),
+    fatCount: Math.round(num("fatCount", 12, 1)),
+    marginPct: num("marginPct", 15, 0),
+    fatsPerChamber: Math.round(num("fatsPerChamber", 3, 1)),
+    maxBetween: Math.round(num("maxBetween", 3, 1)),
+    splitterRatio: Math.round(num("splitterRatio", 0, 0)),
+    avgFeederLen: num("avgFeederLen", 650, 1),
+    avgDistSegLen: num("avgDistSegLen", 140, 1),
+    avgBranchLen: num("avgBranchLen", 55, 1)
+  };
 }
 
-function parseKmlPolygon(kmlText) {
-  const doc = new DOMParser().parseFromString(kmlText, "application/xml");
-  const coordNode = doc.querySelector("Polygon coordinates, LineString coordinates, coordinates");
-  if (!coordNode) return [];
-  return parseCoordsText(coordNode.textContent || "");
-}
-function parseKmlBuildings(kmlText) {
-  const doc = new DOMParser().parseFromString(kmlText, "application/xml");
-  const placemarks = Array.from(doc.querySelectorAll("Placemark"));
-  const buildings = [];
+function computeModel() {
+  const cfg = getCfg();
+  const factor = 1 + cfg.marginPct / 100;
+  const manual = state.mode === "manual" && state.mChambers.length > 0;
+  let groups = [], cgroups = [];
+  if (manual) {
+    groups = state.mChambers.map(() => []);
+    state.mFats.forEach((f, k) => {
+      let best = 0, bd = Infinity;
+      state.mChambers.forEach((c, i) => { const d = haversineMeters(c, f); if (d < bd) { bd = d; best = i; } });
+      groups[best].push({ lat: f.lat, lon: f.lon, name: `FAT-${String(k + 1).padStart(2, "0")}` });
+    });
+    cgroups = state.mChambers.map(() => []);
+    state.mClosures.forEach((cl) => {
+      const i = state.mChambers.findIndex((c) => c.uid === cl.chUid);
+      if (i >= 0) cgroups[i].push(cl);
+    });
+    cfg.fatCount = state.mFats.length;
+    $("fatCount").value = cfg.fatCount;
+  }
+  const chamberCount = manual ? state.mChambers.length : Math.max(1, Math.ceil(cfg.fatCount / cfg.fatsPerChamber));
+  const keyOf = (i) => (manual ? state.mChambers[i].uid : "a" + i);
+  const capOf = (i) => state.segCaps[keyOf(i)] || cfg.distCap; // سعة المقطع بين الغرفة i وi+1
+  const usedFibers = cfg.fatCount * cfg.branchCap;
+  const totalFeederCap = cfg.feederCap * cfg.feederCount;
 
-  for (const pm of placemarks) {
-    const coordNode = pm.querySelector("coordinates");
-    if (!coordNode) continue;
-    const coords = parseCoordsText(coordNode.textContent || "");
-    if (!coords.length) continue;
+  // مواقع العلب: كل نقطة تُكرَّر بعدد علبها، ثم تُقسّم على الغرف
+  const fatPos = [];
+  state.points.forEach((p) => { for (let k = 0; k < p.fats; k++) fatPos.push(p); });
 
-    let sumLat = 0, sumLon = 0;
-    for (const c of coords) { sumLat += c.lat; sumLon += c.lon; }
+  const baseLat = 36.2021, baseLon = 37.1343;
+  const fatsOf = [];
+  let rem = cfg.fatCount;
+  for (let i = 0; i < chamberCount; i++) { const f = manual ? groups[i].length : Math.min(cfg.fatsPerChamber, rem); fatsOf.push(f); rem -= f; }
+  // الألياف المطلوبة أسفل كل غرفة (تراكمية)
+  const downstream = fatsOf.map((_, i) => fatsOf.slice(i + 1).reduce((a, b) => a + b, 0) * cfg.branchCap);
 
-    const typeText = (pm.textContent || "").toLowerCase();
-    const isApartments = typeText.includes("apartments");
-    const suggestedFats = isApartments ? 2 : 1;
-
-    buildings.push({
-      name: pm.querySelector("name")?.textContent?.trim() || "BLD",
-      lat: sumLat / coords.length,
-      lon: sumLon / coords.length,
-      suggestedFats
+  const alerts = [];
+  if (usedFibers > totalFeederCap) alerts.push(`الألياف المطلوبة (${usedFibers}F) تتجاوز سعة Feeder (${totalFeederCap}F = ${cfg.feederCount}×${cfg.feederCap}F).`);
+  // كل علبة تُحسب ضمن المقطع (بين غرفتين متجاورتين) الأقرب إليها. الغرفة الواحدة لا تُنبَّه (تغذي 6 علب من كل جهة)
+  const segCount = new Array(Math.max(0, chamberCount - 1)).fill(0), overSeg = new Set(), allowedSeg = new Set(), overList = [], allowedList = [];
+  if (manual && chamberCount > 1) {
+    const kx = 111320 * Math.cos((state.mChambers[0].lat * Math.PI) / 180), ky = 110540;
+    const P = (q) => ({ x: q.lon * kx, y: q.lat * ky });
+    state.mFats.forEach((f) => {
+      const p = P(f);
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < chamberCount - 1; i++) {
+        const a = P(state.mChambers[i]), b = P(state.mChambers[i + 1]), dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+        let t = L2 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+        if (d < bd) { bd = d; best = i; }
+      }
+      segCount[best]++;
+    });
+    segCount.forEach((n, i) => {
+      if (n <= cfg.maxBetween) return;
+      const a = `CH-${String(i + 1).padStart(2, "0")}`, b = `CH-${String(i + 2).padStart(2, "0")}`, uid = keyOf(i);
+      if (state.allowed[uid]) { allowedSeg.add(i); allowedList.push({ uid, label: `${a} ↔ ${b}`, n }); return; } // استثناء مسموح
+      overSeg.add(i); overList.push({ uid, label: `${a} ↔ ${b}` });
+      alerts.push(`⚠ بين ${a} و${b} يوجد ${n} علب، والحد الأقصى ${cfg.maxBetween} علب بين غرفتين. أضف غرفة بينهما أو انقل علبة، أو اسمح بها كاستثناء.`);
     });
   }
-  return buildings;
-}
-
-function haversineMeters(a, b) {
-  const R = 6371000;
-  const toRad = d => (d * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLon = toRad(b.lon - a.lon);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
-function computePolygonMetrics(coords) {
-  if (coords.length < 3) return { perimeter: 0, center: coords[0] || { lat: 0, lon: 0 } };
-  let perimeter = 0, sumLat = 0, sumLon = 0;
-  for (let i = 0; i < coords.length; i++) {
-    const curr = coords[i];
-    const next = coords[(i + 1) % coords.length];
-    perimeter += haversineMeters(curr, next);
-    sumLat += curr.lat;
-    sumLon += curr.lon;
+  state.segCount = segCount; state.segOver = overSeg; state.segAllowed = allowedSeg;
+  state.downstream = downstream;
+  for (let i = 0; i < chamberCount - 1; i++) {
+    if (downstream[i] > capOf(i)) alerts.push(`مقطع CH-${String(i + 1).padStart(2, "0")}←CH-${String(i + 2).padStart(2, "0")} يحمل ${downstream[i]}F وسعته ${capOf(i)}F.`);
   }
-  return { perimeter, center: { lat: sumLat / coords.length, lon: sumLon / coords.length } };
+  if (!manual && cfg.fatsPerChamber * cfg.branchCap > cfg.distCap) alerts.push(`ألياف الغرفة الواحدة (${cfg.fatsPerChamber * cfg.branchCap}F) تتجاوز سعة التوزيع.`);
+  if (cfg.splitterRatio > cfg.fatCap) alerts.push(`نسبة التقسيم 1:${cfg.splitterRatio} أكبر من سعة العلبة (${cfg.fatCap}).`);
+  if (manual) cgroups.forEach((g, i) => {
+    if (!g.length) return;
+    const ports = g.reduce((a, c) => a + c.ports, 0);
+    const need = fatsOf[i] + 1 + (i < chamberCount - 1 ? 1 : 0); // فروع + دخول + خروج
+    if (ports < need) alerts.push(`CH-${String(i + 1).padStart(2, "0")}: منافذ الوصلات (${ports}) أقل من الكبلات المطلوبة (${need}).`);
+  });
+  const alertBox = $("alertBox");
+  alertBox.textContent = alerts.join(" | ");
+  alertBox.style.display = alerts.length ? "block" : "none";
+  // أزرار الاستثناء: السماح بحالة معيّنة، أو إلغاء السماح لاحقاً
+  const mkBtn = (txt, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "secondary"; b.style.cssText = "margin:6px 6px 0 0;padding:4px 10px"; b.textContent = txt; b.onclick = fn; return b; };
+  overList.forEach((o) => alertBox.appendChild(mkBtn(`السماح كاستثناء: ${o.label}`, () => { state.allowed[o.uid] = true; computeModel(); })));
+  const eb = $("exceptBox");
+  eb.textContent = "";
+  allowedList.forEach((o) => {
+    const row = document.createElement("div");
+    row.append(`✓ استثناء مسموح: ${o.label} (${o.n} علب) `, mkBtn("إلغاء الاستثناء", () => { delete state.allowed[o.uid]; computeModel(); }));
+    eb.appendChild(row);
+  });
+  eb.style.display = allowedList.length ? "block" : "none";
+
+  state.chambers = [];
+  for (let i = 0; i < chamberCount; i++) {
+    const fatsHere = fatsOf[i];
+    const chunk = manual ? groups[i] : fatPos.slice(i * cfg.fatsPerChamber, i * cfg.fatsPerChamber + fatsHere);
+    let lat, lon;
+    if (manual) { lat = state.mChambers[i].lat; lon = state.mChambers[i].lon; }
+    else if (chunk.length) {
+      lat = chunk.reduce((a, p) => a + p.lat, 0) / chunk.length;
+      lon = chunk.reduce((a, p) => a + p.lon, 0) / chunk.length;
+    } else { lat = baseLat + i * 0.0007; lon = baseLon + i * 0.0009; }
+    const splices = fatsHere * cfg.branchCap + downstream[i];
+    const nextCable = i < chamberCount - 1 ? `${capOf(i)}F` : "نهاية المسار";
+    const first = i === 0 ? `${cfg.feederCount > 1 ? cfg.feederCount + "×" : ""}${cfg.feederCap}F` : `${capOf(i - 1)}F`;
+    state.chambers.push({
+      id: `CH-${String(i + 1).padStart(2, "0")}`, lat, lon, fatsHere, splices, fatPts: chunk, uid: keyOf(i), over: manual && (overSeg.has(i) || overSeg.has(i - 1)), closures: manual ? cgroups[i] : [],
+      cablesSummary: `دخول ${first} ← خروج ${nextCable} + ${fatsHere}×${cfg.branchCap}F`,
+      fatsServed: manual ? chunk.map((f) => f.name).join(", ") : Array.from({ length: fatsHere }, (_, k) => `FAT-${String(i * cfg.fatsPerChamber + k + 1).padStart(2, "0")}`).join(", ")
+    });
+  }
+
+  const distSegments = chamberCount - 1;
+  let feederActual = cfg.avgFeederLen * cfg.feederCount;
+  // تتبع الشوارع: أطوال حقيقية ومواقع غرف ملتصقة بالطريق
+  state.routeActive = false;
+  let streetLegs = null;
+  const hasOlt = !!(state.olt && hasData());
+  if ($("streetRoute").checked && hasData() && (chamberCount >= 2 || hasOlt)) {
+    const sig = routeSig(state.chambers) + (hasOlt ? "|O" + state.olt.lat.toFixed(6) + "," + state.olt.lon.toFixed(6) : "");
+    if (state.route && state.route.key === sig) {
+      if (!state.route.failed) {
+        streetLegs = state.route.legs;
+        state.routeActive = true;
+        state.chambers.forEach((c, i) => { const s = state.route.snapped[i]; if (s && !manual) { c.lat = s.lat; c.lon = s.lon; } });
+        if (state.route.feeder) feederActual = Math.round(state.route.feeder.len * cfg.feederCount);
+      }
+    } else scheduleRoute(sig, hasOlt ? state.olt : null, state.chambers.map((c) => ({ lat: c.lat, lon: c.lon })));
+  } else $("routeNote").textContent = "";
+  // بدون مسار شوارع: مسافة مستقيمة من OLT إلى أول غرفة
+  if (hasOlt && !(state.routeActive && state.route.feeder)) feederActual = Math.round(haversineMeters(state.olt, state.chambers[0]) * cfg.feederCount);
+  const distActual = streetLegs ? Math.round(streetLegs.reduce((a, b) => a + b, 0)) : distSegments * cfg.avgDistSegLen;
+  // الكبلات الفرعية: مسار شارع لكل علبة (يُجلب بالخلفية ويُخزَّن مؤقتاً)
+  let branchReal = null;
+  if ($("streetRoute").checked && hasData()) {
+    const need = []; let total = 0, n = 0;
+    state.chambers.forEach((c) => (c.fatPts || []).forEach((f) => {
+      n++;
+      const k = bKey(c, f), r = state.branchCache[k];
+      if (!r) need.push({ key: k, a: { lat: c.lat, lon: c.lon }, b: { lat: f.lat, lon: f.lon } });
+      else total += r.failed ? haversineMeters(c, f) : r.len;
+    }));
+    if (need.length) scheduleBranches(need);
+    else if (manual || n === cfg.fatCount) branchReal = Math.round(total);
+  }
+  const branchActual = branchReal != null ? branchReal
+    : manual ? Math.round(state.chambers.reduce((a, c) => a + c.fatPts.reduce((b, f) => b + haversineMeters(c, f), 0), 0))
+    : cfg.fatCount * cfg.avgBranchLen;
+  const r = (v) => Math.round(v * factor);
+
+  const dg = {};
+  for (let i = 0; i < distSegments; i++) {
+    const len = streetLegs && streetLegs[i] != null ? streetLegs[i] : cfg.avgDistSegLen, c = capOf(i);
+    (dg[c] = dg[c] || { n: 0, len: 0 }); dg[c].n++; dg[c].len += len;
+  }
+  let distRows = Object.keys(dg).map(Number).sort((a, b) => b - a).map((c) => ({ cap: c, n: dg[c].n, len: dg[c].len }));
+  if (!distRows.length) distRows = [{ cap: cfg.distCap, n: 0, len: 0 }];
+  const distBom = distRows.map((d) => ({ item: `كبل توزيع (${d.cap}F)`, qty: r(d.len), unit: "م", notes: `${d.n} مقطع${streetLegs ? " (طول فعلي على الشوارع)" : ""}` }));
+  state.cables = [
+    { level: "Feeder (من OLT)", cap: `${cfg.feederCap}F`, count: cfg.feederCount, actual: feederActual, withMargin: r(feederActual) },
+    ...distRows.map((d) => ({ level: "Distribution (بين الوصلات)", cap: `${d.cap}F`, count: d.n, actual: Math.round(d.len), withMargin: r(d.len) })),
+    { level: "Branch (نحو العلبة)", cap: `${cfg.branchCap}F`, count: cfg.fatCount, actual: branchActual, withMargin: r(branchActual) }
+  ];
+
+  const totalSplices = state.chambers.reduce((a, c) => a + c.splices, 0);
+  const totalPorts = cfg.fatCount * cfg.fatCap;
+  state.bom = [
+    { item: `كبل Feeder (${cfg.feederCap}F)`, qty: r(feederActual), unit: "م", notes: `${cfg.feederCount} كبل، هامش ${cfg.marginPct}%${hasOlt ? "، من موقع OLT المحدد" : ""}` },
+    ...distBom,
+    { item: `كبل فرعي (${cfg.branchCap}F)`, qty: r(branchActual), unit: "م", notes: `${cfg.fatCount} مسار` },
+    { item: "غرف توزيع (CH)", qty: chamberCount, unit: "غرفة", notes: "ترقيم CH-01 وما بعدها" },
+    { item: `علب FAT (${cfg.fatCap} منفذ)`, qty: cfg.fatCount, unit: "علبة", notes: `إجمالي ${totalPorts} منفذ` },
+    { item: "وصلات لحام (Fusion)", qty: totalSplices, unit: "وصلة", notes: "فرعية + عبور التوزيع" }
+  ];
+  [8, 6].forEach((p) => {
+    const n = state.mClosures.filter((c) => c.ports === p).length;
+    if (state.mode === "manual" && n) state.bom.push({ item: `وصلة ${p} منفذ (Closure)`, qty: n, unit: "وصلة", notes: "من التخطيط اليدوي" });
+  });
+  if (cfg.splitterRatio > 0) state.bom.push({ item: `مقسمات ضوئية (1:${cfg.splitterRatio})`, qty: cfg.fatCount, unit: "مقسم", notes: "مفعّلة يدوياً" });
+
+  renderAll(cfg, chamberCount, usedFibers, totalFeederCap, totalSplices);
 }
 
-function applyBlockToPlanner(coords) {
-  if (coords.length < 3) {
-    alert("أدخل 3 نقاط على الأقل لتحديد حدود الكتلة.");
-    return;
-  }
-  const metrics = computePolygonMetrics(coords);
-  const fatPerBlock = Math.max(1, parseInt($("blockFatPerBuilding")?.value || "3", 10));
+function renderAll(cfg, chamberCount, usedFibers, totalFeederCap, totalSplices) {
+  $("kpiGrid").innerHTML = `
+    <div class="kpi"><div class="val">${chamberCount}</div><div class="lbl">غرف التوزيع (CH)</div></div>
+    <div class="kpi"><div class="val">${cfg.fatCount}</div><div class="lbl">علب FAT (${cfg.fatCap} منفذ)</div></div>
+    <div class="kpi"><div class="val">${usedFibers} / ${totalFeederCap}F</div><div class="lbl">استخدام ألياف Feeder</div></div>
+    <div class="kpi"><div class="val">${totalSplices}</div><div class="lbl">إجمالي الوصلات (لحام)</div></div>
+    <div class="kpi"><div class="val">${state.mode === "manual" ? state.mClosures.filter((c) => c.ports === 8).length : 0}</div><div class="lbl">وصلات 8 منفذ (Closure)</div></div>
+    <div class="kpi"><div class="val">${state.mode === "manual" ? state.mClosures.filter((c) => c.ports === 6).length : 0}</div><div class="lbl">وصلات 6 منفذ (Closure)</div></div>`;
+  $("chambersBody").innerHTML = state.chambers.map((ch) => `<tr><td><strong>${escapeHtml(ch.id)}</strong>${ch.over ? " ⚠️" : ""}</td><td>${ch.lat.toFixed(5)}, ${ch.lon.toFixed(5)}</td><td>${escapeHtml(ch.cablesSummary)}</td><td>${ch.splices}</td><td>${escapeHtml(ch.fatsServed)}</td><td>${escapeHtml(ch.closures.map((c) => c.ports + " منفذ").join(" + ") || "—")}</td></tr>`).join("");
+  $("cablesBody").innerHTML = state.cables.map((c) => `<tr><td>${escapeHtml(c.level)}</td><td>${escapeHtml(c.cap)}</td><td>${c.count}</td><td>${c.actual}</td><td><strong>${c.withMargin}</strong></td></tr>`).join("");
+  $("bomBody").innerHTML = state.bom.map((b) => `<tr><td>${escapeHtml(b.item)}</td><td><strong>${b.qty}</strong></td><td>${escapeHtml(b.unit)}</td><td>${escapeHtml(b.notes)}</td></tr>`).join("");
+  renderSvg(cfg);
+  renderMap();
+  saveLocal();
+}
 
-  state.blocks = state.blocks || [];
-  const blockId = `BLK-${state.blocks.length + 1}`;
-  state.blocks.push({
-    id: blockId,
-    coords,
-    perimeterMeters: Math.round(metrics.perimeter),
-    center: metrics.center,
-    fatCount: fatPerBlock
+function renderSvg(cfg) {
+  if (hasData() && state.chambers.length) renderSvgGeo(cfg);
+  else renderSvgLinear(cfg);
+}
+// مخطط يطابق الخريطة: نفس المواقع والمسارات بدون صور الخريطة
+function renderSvgGeo(cfg) {
+  const svg = $("netSvg"), popup = $("chamberPopup"), wrap = svg.parentElement;
+  popup.classList.remove("show");
+  const z = state.svgZoom || 1;
+  const bw = Math.max(320, (wrap.clientWidth || 360) - 2); // 1 وحدة = 1 بكسل فتبقى العناصر مقروءة
+  const W = Math.round(bw * z), H = Math.round(Math.max(380, bw * 0.85) * z), P = 60;
+  const chs = state.chambers;
+  const dist = state.routeActive && state.route.line.length > 1 ? state.route.line : chs.map((c) => [c.lat, c.lon]);
+  const feeder = !state.olt ? null : (state.routeActive && state.route.feeder ? state.route.feeder.line : [[state.olt.lat, state.olt.lon], [chs[0].lat, chs[0].lon]]);
+  const feederRouted = !!(state.routeActive && state.route.feeder);
+  const branches = [];
+  chs.forEach((c) => (c.fatPts || []).forEach((f) => {
+    const r = state.branchCache[bKey(c, f)], ok = r && !r.failed;
+    branches.push({ ok, line: ok ? r.line : [[c.lat, c.lon], [f.lat, f.lon]], f, len: ok ? r.len : haversineMeters(c, f) });
+  }));
+  const all = [...dist, ...branches.flatMap((b) => b.line), ...chs.map((c) => [c.lat, c.lon])];
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  all.forEach(([la, lo]) => { minLat = Math.min(minLat, la); maxLat = Math.max(maxLat, la); minLon = Math.min(minLon, lo); maxLon = Math.max(maxLon, lo); });
+  const k = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
+  const dx = (maxLon - minLon) * k, dy = maxLat - minLat;
+  const sc = Math.min(dx > 1e-9 ? (W - 2 * P) / dx : Infinity, dy > 1e-9 ? (H - 2 * P) / dy : Infinity);
+  const s = Number.isFinite(sc) ? sc : 1;
+  const ox = (W - dx * s) / 2, oy = (H - dy * s) / 2;
+  const X = (lo) => ox + (lo - minLon) * k * s, Y = (la) => oy + (maxLat - la) * s;
+  let oltPos = null, feederBroken = false;
+  const feederLen = state.olt ? (feederRouted ? state.route.feeder.len : haversineMeters(state.olt, chs[0])) : 0;
+  if (state.olt) {
+    let px = X(state.olt.lon), py = Y(state.olt.lat);
+    const M = 36;
+    if (px < M || px > W - M || py < M || py > H - M) {
+      const vx = px - W / 2, vy = py - H / 2;
+      const t = Math.min((W / 2 - M) / Math.max(Math.abs(vx), 1e-9), (H / 2 - M) / Math.max(Math.abs(vy), 1e-9));
+      px = W / 2 + vx * t; py = H / 2 + vy * t; feederBroken = true;
+    }
+    oltPos = { x: px, y: py };
+  }
+  const pl = (arr) => arr.map(([la, lo]) => `${X(lo).toFixed(1)},${Y(la).toFixed(1)}`).join(" ");
+  const txt = (x, y, t, fill, size) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" fill="${fill}" font-size="${size}" stroke="#0f172a" stroke-width="3" paint-order="stroke">${t}</text>`;
+
+  // مربعات مشغولة: العلب والغرف وOLT، ثم تُوضع تسميات الغرف في أقرب مكان خالٍ
+  const box = (cx, cy, w, h) => ({ x1: cx - w / 2, y1: cy - h / 2, x2: cx + w / 2, y2: cy + h / 2 });
+  const hit = (a, b) => a.x1 < b.x2 + 2 && a.x2 > b.x1 - 2 && a.y1 < b.y2 + 2 && a.y2 > b.y1 - 2;
+  const occ = [];
+  branches.forEach((b) => occ.push(box(X(b.f.lon), Y(b.f.lat), 20, 20)));
+  chs.forEach((c) => occ.push(box(X(c.lon), Y(c.lat), 18, 18)));
+  if (oltPos) occ.push(box(oltPos.x, oltPos.y, 44, 24));
+  const dirs = [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
+  const labels = chs.map((c, i) => {
+    const cx = X(c.lon), cy = Y(c.lat);
+    const tags = (c.closures || []).map((cl) => cl.ports + "P");
+    const w = Math.round((c.id.length + (tags.length ? 3 + tags.join("+").length : 0)) * 6.6 + 14), h = 18;
+    let pick = null;
+    for (const m of [1, 1.8, 2.8, 4]) {
+      for (const [ax, ay] of dirs) {
+        const lx = cx + ax * (w / 2 + (ay ? 6 : 11)) * m, ly = cy + ay * (ax ? 18 : 20) * m;
+        const b = box(lx, ly, w, h);
+        if (b.x1 < 2 || b.x2 > W - 2 || b.y1 < 2 || b.y2 > H - 2) continue;
+        if (!occ.some((o) => hit(b, o))) { pick = { lx, ly, b }; break; }
+      }
+      if (pick) break;
+    }
+    if (!pick) { const lx = cx, ly = cy - 20; pick = { lx, ly, b: box(lx, ly, w, h) }; }
+    occ.push(pick.b);
+    return { i, c, cx, cy, w, h, tags, lx: pick.lx, ly: pick.ly };
   });
 
-  if ($("fatCount")) {
-    $("fatCount").value = String((parseInt($("fatCount").value || "0", 10)) + fatPerBlock);
+  const p = [];
+  branches.forEach((b) => p.push(`<polyline points="${pl(b.line)}" fill="none" stroke="#c084fc" stroke-width="${b.ok ? 2.5 : 1.5}" ${b.ok ? "" : 'stroke-dasharray="4 3"'} stroke-linejoin="round"/>`));
+  if (dist.length > 1) p.push(`<polyline points="${pl(dist)}" fill="none" stroke="#2dd4bf" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`);
+  if (feeder && feederBroken) {
+    const c0x = X(chs[0].lon), c0y = Y(chs[0].lat);
+    const mx = (oltPos.x + c0x) / 2, my = (oltPos.y + c0y) / 2, ang = Math.atan2(c0y - oltPos.y, c0x - oltPos.x);
+    const nx = -Math.sin(ang) * 9, ny = Math.cos(ang) * 9;
+    p.push(`<line x1="${oltPos.x.toFixed(1)}" y1="${oltPos.y.toFixed(1)}" x2="${c0x.toFixed(1)}" y2="${c0y.toFixed(1)}" stroke="#38bdf8" stroke-width="5" stroke-dasharray="7 4"/>`);
+    [-4, 4].forEach((d) => { const qx = mx + Math.cos(ang) * d, qy = my + Math.sin(ang) * d; p.push(`<line x1="${(qx - nx).toFixed(1)}" y1="${(qy - ny).toFixed(1)}" x2="${(qx + nx).toFixed(1)}" y2="${(qy + ny).toFixed(1)}" stroke="#e2e8f0" stroke-width="2"/>`); });
+  } else if (feeder) p.push(`<polyline points="${pl(feeder)}" fill="none" stroke="#38bdf8" stroke-width="5" ${feederRouted ? "" : 'stroke-dasharray="7 4"'} stroke-linejoin="round"/>`);
+  for (let i = 0; i < chs.length - 1; i++) {
+    // طول المقطع بالمتر: مسار الشارع إن توفر، وإلا خط مستقيم (يسبقه ~)
+    const routed = state.routeActive && state.route.legs[i] != null;
+    const m = Math.round(routed ? state.route.legs[i] : haversineMeters(chs[i], chs[i + 1]));
+    const own = state.segCaps[chs[i].uid], cap = own || cfg.distCap;
+    const t = `${cap}F · ${routed ? "" : "~"}${m} م` + (state.mode === "manual" && state.segCount ? ` · ${state.segCount[i]} علب` : "") + (state.segAllowed && state.segAllowed.has(i) ? " ✓استثناء" : "");
+    const mx = (X(chs[i].lon) + X(chs[i + 1].lon)) / 2, my = (Y(chs[i].lat) + Y(chs[i + 1].lat)) / 2 - 12;
+    const w = Math.round(t.length * 6.3 + 14);
+    p.push(`<g class="seg-lbl" data-seg="${chs[i].uid}" style="cursor:pointer"><rect x="${(mx - w / 2).toFixed(1)}" y="${(my - 10).toFixed(1)}" width="${w}" height="20" rx="10" fill="#0f172a" stroke="${state.segOver && state.segOver.has(i) ? "#ef4444" : state.segAllowed && state.segAllowed.has(i) ? "#a78bfa" : own ? "#fbbf24" : "#2dd4bf"}" stroke-width="1.5"/><text x="${mx.toFixed(1)}" y="${(my + 4).toFixed(1)}" text-anchor="middle" fill="#99f6e4" font-size="12">${t}</text></g>`);
   }
-  state.points.push({ id: blockId, lat: metrics.center.lat, lon: metrics.center.lon, fats: fatPerBlock });
+  const fLbl = `${cfg.feederCount > 1 ? cfg.feederCount + "×" : ""}${cfg.feederCap}F`;
+  const fLen = (feederRouted ? "" : "~") + Math.round(feederLen) + " م";
+  if (feeder && feederBroken) {
+    const c0x = X(chs[0].lon), c0y = Y(chs[0].lat);
+    p.push(txt((oltPos.x + c0x) / 2, (oltPos.y + c0y) / 2 - 16, `${fLbl} · ${fLen} (مختصر)`, "#bae6fd", 12));
+  } else if (feeder) { const m = feeder[Math.floor(feeder.length / 2)]; p.push(txt(X(m[1]), Y(m[0]) - 8, `${fLbl} · ${fLen}`, "#bae6fd", 12)); }
+
+  // أطوال الكبلات الفرعية عند منتصف كل مسار (تُخفى إن كان الخط أقصر من النص؛ كبّر المخطط لإظهارها)
+  branches.forEach((b) => {
+    const pts = b.line.map(([la, lo]) => [X(lo), Y(la)]);
+    const seg = []; let tot = 0;
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
+    if (tot < 30) return;
+    let half = tot / 2, i = 0;
+    while (i < seg.length - 1 && half > seg[i]) { half -= seg[i]; i++; }
+    const t = seg[i] ? half / seg[i] : 0;
+    const mx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, my = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t;
+    p.push(txt(mx, my - 5, `${b.ok ? "" : "~"}${Math.round(b.len)} م`, "#e9d5ff", 10));
+  });
+  labels.forEach((l) => { if (Math.hypot(l.lx - l.cx, l.ly - l.cy) > 26) p.push(`<line x1="${l.cx.toFixed(1)}" y1="${l.cy.toFixed(1)}" x2="${l.lx.toFixed(1)}" y2="${l.ly.toFixed(1)}" stroke="#f59e0b" stroke-width="1.2"/>`); });
+  labels.forEach((l) => p.push(`<g class="ch-node" data-ch-idx="${l.i}" style="cursor:pointer"><rect x="${(l.cx - 9).toFixed(1)}" y="${(l.cy - 9).toFixed(1)}" width="18" height="18" rx="4" fill="${l.c.over ? "#ef4444" : "#f59e0b"}" stroke="#fff" stroke-width="2"/></g>`));
+
+  let seq = 0;
+  branches.forEach((b) => {
+    const label = b.f.name && /^FAT-\d+$/.test(b.f.name) ? String(parseInt(b.f.name.slice(4), 10)) : String(++seq);
+    const x = X(b.f.lon), y = Y(b.f.lat);
+    p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#c084fc" stroke="#fff" stroke-width="2"/>`);
+    p.push(`<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">${escapeHtml(label)}</text>`);
+  });
+
+  labels.forEach((l) => {
+    const t = escapeHtml(l.c.id) + (l.tags.length ? `<tspan fill="#0f766e"> · ${l.tags.join("+")}</tspan>` : "");
+    p.push(`<g class="ch-node" data-ch-idx="${l.i}" style="cursor:pointer"><rect x="${(l.lx - l.w / 2).toFixed(1)}" y="${(l.ly - l.h / 2).toFixed(1)}" width="${l.w}" height="${l.h}" rx="9" fill="${l.c.over ? "#ef4444" : "#f59e0b"}" stroke="#fff" stroke-width="1.5"/><text x="${l.lx.toFixed(1)}" y="${(l.ly + 4).toFixed(1)}" text-anchor="middle" fill="${l.c.over ? "#fff" : "#0f172a"}" font-size="11" font-weight="bold">${t}</text></g>`);
+  });
+  if (oltPos) {
+    const x = oltPos.x, y = oltPos.y;
+    p.push(`<rect x="${(x - 22).toFixed(1)}" y="${(y - 12).toFixed(1)}" width="44" height="24" rx="6" fill="#0284c7" stroke="#fff" stroke-width="2"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">OLT</text>`);
+  }
+
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.style.width = W + "px"; svg.style.minWidth = "0"; svg.style.height = H + "px";
+  svg.innerHTML = p.join("");
+  svg.querySelectorAll(".seg-lbl").forEach((el) => el.addEventListener("click", (ev) => { ev.stopPropagation(); cycleSeg(el.getAttribute("data-seg")); }));
+  svg.querySelectorAll(".ch-node").forEach((el) => {
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const ch = chs[parseInt(el.getAttribute("data-ch-idx"), 10)];
+      if (!ch) return;
+      popup.innerHTML = `<button type="button" class="close" id="closeChPopup">×</button>
+        <div><strong>${escapeHtml(ch.id)} غرفة التوزيع</strong></div>
+        <div>الإحداثيات: ${ch.lat.toFixed(5)}, ${ch.lon.toFixed(5)}</div>
+        <div>الكبلات: ${escapeHtml(ch.cablesSummary)}</div>
+        <div>الوصلات: ${ch.splices} • العلب: ${escapeHtml(ch.fatsServed)}</div>`;
+      popup.classList.add("show");
+      $("closeChPopup").onclick = () => popup.classList.remove("show");
+    });
+  });
+}
+function renderSvgLinear(cfg) {
+  const svg = $("netSvg"), popup = $("chamberPopup");
+  popup.classList.remove("show");
+  const n = state.chambers.length;
+  const oltX = 70, oltY = 120, startX = 180, spanX = 120;
+  const W = Math.max(900, startX + n * spanX + 40);
+  svg.setAttribute("viewBox", `0 0 ${W} 390`);
+  svg.style.width = W + "px";
+  svg.style.minWidth = "100%";
+  svg.style.height = "390px";
+
+  const p = [];
+  p.push(`<rect x="${oltX - 36}" y="${oltY - 24}" width="72" height="48" rx="8" fill="#0284c7"/>`);
+  p.push(`<text x="${oltX}" y="${oltY + 5}" text-anchor="middle" fill="#fff" font-size="13" font-weight="bold">OLT ${cfg.feederCap}F</text>`);
+  state.chambers.forEach((ch, i) => {
+    const cx = startX + i * spanX, cy = 120, fy = 285;
+    const prevX = i === 0 ? oltX + 36 : startX + (i - 1) * spanX + 24;
+    const label = i === 0 ? (cfg.feederCount > 1 ? cfg.feederCount + "×" : "") + cfg.feederCap + "F" : cfg.distCap + "F";
+    p.push(`<line x1="${prevX}" y1="${cy}" x2="${cx - 24}" y2="${cy}" stroke="${i === 0 ? "#38bdf8" : "#2dd4bf"}" stroke-width="4"/>`);
+    p.push(`<text x="${(prevX + cx - 24) / 2}" y="${cy - 10}" text-anchor="middle" fill="#cbd5e1" font-size="11">${label}</text>`);
+    p.push(`<line x1="${cx}" y1="${cy + 22}" x2="${cx}" y2="${fy - 18}" stroke="#c084fc" stroke-width="2.5" stroke-dasharray="5 3"/>`);
+    p.push(`<text x="${cx + 8}" y="${(cy + fy) / 2}" fill="#e9d5ff" font-size="10">${cfg.branchCap}F</text>`);
+    p.push(`<rect x="${cx - 38}" y="${fy - 18}" width="76" height="36" rx="6" fill="#312e81" stroke="#c084fc"/>`);
+    p.push(`<text x="${cx}" y="${fy + 4}" text-anchor="middle" fill="#fff" font-size="10">${ch.fatsHere}×FAT</text>`);
+    p.push(`<g class="ch-node" data-ch-idx="${i}" style="cursor:pointer"><rect x="${cx - 24}" y="${cy - 22}" width="48" height="44" rx="7" fill="#f59e0b"/><text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">${escapeHtml(ch.id)}</text></g>`);
+  });
+  svg.innerHTML = p.join("");
+
+  svg.querySelectorAll(".ch-node").forEach((el) => {
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const ch = state.chambers[parseInt(el.getAttribute("data-ch-idx"), 10)];
+      if (!ch) return;
+      popup.innerHTML = `<button type="button" class="close" id="closeChPopup">×</button>
+        <div><strong>${escapeHtml(ch.id)} غرفة التوزيع</strong></div>
+        <div>الإحداثيات: ${ch.lat.toFixed(5)}, ${ch.lon.toFixed(5)}</div>
+        <div>الكبلات: ${escapeHtml(ch.cablesSummary)}</div>
+        <div>الوصلات: ${ch.splices} • العلب: ${escapeHtml(ch.fatsServed)}</div>`;
+      popup.classList.add("show");
+      $("closeChPopup").onclick = () => popup.classList.remove("show");
+    });
+  });
+}
+
+/* ---------- الخريطة ---------- */
+let map = null, layerGroup = null, blockGroup = null, shouldFit = false;
+// Geoman يجب أن يُحمَّل قبل إنشاء الخريطة؛ نجرّب أكثر من مصدر
+function loadGeoman() {
+  const base = "@geoman-io/leaflet-geoman-free@2.16.0/dist/";
+  const urls = [
+    "https://unpkg.com/" + base + "leaflet-geoman.min.js",
+    "https://cdn.jsdelivr.net/npm/" + base + "leaflet-geoman.min.js",
+    "https://cdn.jsdelivr.net/npm/" + base + "leaflet-geoman.umd.js"
+  ];
+  return new Promise((resolve) => {
+    const next = (i) => {
+      if (window.L && L.PM) return resolve(true);
+      if (i >= urls.length) return resolve(false);
+      const s = document.createElement("script");
+      s.src = urls[i];
+      s.onload = () => next(i + 1);
+      s.onerror = () => next(i + 1);
+      document.head.appendChild(s);
+    };
+    next(0);
+  });
+}
+async function initMap() {
+  if (map || !window.L) return;
+  await loadGeoman();
+  map = L.map("geoMap").setView([36.2021, 37.1343], 15);
+  // OSM يرفض الطلبات بلا Referer (فتح الملف من الحاسب file://)، لذا الافتراضي Carto
+  const carto = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 20, attribution: "&copy; OpenStreetMap &copy; CARTO" });
+  const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles &copy; Esri" });
+  const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
+  carto.addTo(map);
+  L.control.layers({ "خريطة (Carto)": carto, "قمر صناعي (Esri)": sat, "OpenStreetMap": osm }, null, { position: "topright" }).addTo(map);
+  streetGroup = L.layerGroup().addTo(map);
+  blockGroup = L.layerGroup().addTo(map);
+  layerGroup = L.layerGroup().addTo(map);
+  if (!map.pm) $("mapNote").textContent = "تعذّر تحميل أدوات الرسم (تحقق من الإنترنت). استخدم خانة الإحداثيات أو ملف KML.";
+  if (map.pm) {
+    map.pm.addControls({ position: "topleft", drawPolygon: true, drawPolyline: false, drawRectangle: false, drawCircle: false, drawCircleMarker: false, drawMarker: false, drawText: false, editMode: true, dragMode: false, cutPolygon: false, removalMode: true });
+    map.on("pm:create", (e) => {
+      if (e.shape === "Line") {
+        const c = e.layer.getLatLngs().map((q) => [q.lat, q.lng]);
+        e.layer.remove();
+        if (c.length > 1) { state.streets.push(c); routesChanged(); }
+        return;
+      }
+      if (e.shape !== "Polygon") return;
+      const ring = e.layer.getLatLngs()[0] || [];
+      const coords = ring.map((pt) => ({ lat: pt.lat, lon: pt.lng }));
+      e.layer.remove(); // يُرسم المضلع الأخضر القابل للتعديل بدلاً منه
+      $("blockCoords").value = coords.map((c) => `${c.lon.toFixed(6)},${c.lat.toFixed(6)}`).join("\n");
+      applyBlock(coords);
+    });
+  }
+  map.on("click", (e) => {
+    if (state.mode !== "manual" || !state.tool) return;
+    const p = { lat: e.latlng.lat, lon: e.latlng.lng };
+    if (state.tool === "ch") state.mChambers.push({ ...p, uid: newUid() });
+    else if (state.tool === "fat") state.mFats.push(p);
+    else {
+      if (!state.mChambers.length) { $("routeNote").textContent = "ضع غرفة توزيع أولاً ثم أضف الوصلة داخلها."; return; }
+      let best = state.mChambers[0], bd = Infinity;
+      state.mChambers.forEach((c) => { const d = haversineMeters(c, p); if (d < bd) { bd = d; best = c; } });
+      state.mClosures.push({ chUid: best.uid, ports: state.tool === "c8" ? 8 : 6 });
+    }
+    computeModel();
+  });
+  renderBlocks();
+  renderMap();
+}
+function addClosureMarker(item, ch, idx) {
+  const html = `<div style="background:#14b8a6;color:#fff;border-radius:4px;padding:0 4px;line-height:12px;font:bold 10px sans-serif;border:2px solid #fff;text-align:center">${item.ports}P</div>`;
+  // الوصلة داخل الغرفة: تتبع موقعها وتظهر بجانبها (تتكدس رأسياً إن تعددت)
+  const m = L.marker([ch.lat, ch.lon], {
+    icon: L.divIcon({ className: "", html, iconSize: [30, 16], iconAnchor: [-26, 21 - idx * 18] })
+  }).addTo(layerGroup);
+  const btn = document.createElement("button");
+  btn.textContent = `حذف وصلة ${item.ports} منفذ`;
+  btn.onclick = () => { state.mClosures.splice(state.mClosures.indexOf(item), 1); map.closePopup(); computeModel(); };
+  const pop = L.popup().setContent(btn);
+  m.on("click", () => { pop.setLatLng(m.getLatLng()); pop.openOn(map); });
+}
+function addManualMarker(item, arr, kind, idx) {
+  const isCh = kind === "ch";
+  const over = isCh && state.chambers[idx] && state.chambers[idx].over;
+  const label = isCh ? `CH-${String(idx + 1).padStart(2, "0")}` : String(idx + 1);
+  // الغرفة: لافتة صغيرة فوق نقطتها (النقطة تبقى ظاهرة)، والعلبة دائرة فوق كل شيء
+  const html = isCh
+    ? `<div style="position:relative;width:46px;height:25px"><div style="box-sizing:border-box;position:absolute;top:0;left:0;width:46px;height:17px;line-height:13px;background:${over ? "#ef4444" : "#f59e0b"};color:${over ? "#fff" : "#0f172a"};border-radius:5px;font:bold 10px sans-serif;border:2px solid #fff;text-align:center">${label}</div><div style="position:absolute;left:19px;top:17px;width:8px;height:8px;border-radius:50%;background:${over ? "#ef4444" : "#f59e0b"};border:1.5px solid #fff"></div></div>`
+    : `<div style="background:#c084fc;color:#fff;border-radius:50%;width:20px;height:20px;line-height:16px;font:bold 10px sans-serif;border:2px solid #fff;text-align:center">${label}</div>`;
+  const m = L.marker([item.lat, item.lon], {
+    draggable: true,
+    zIndexOffset: isCh ? 0 : 1000,
+    icon: L.divIcon({ className: "", html, iconSize: isCh ? [46, 25] : [20, 20], iconAnchor: isCh ? [23, 21] : [10, 10] })
+  }).addTo(layerGroup);
+  m.on("dragend", () => { const p = m.getLatLng(); item.lat = p.lat; item.lon = p.lng; computeModel(); });
+  const btn = document.createElement("button");
+  btn.textContent = isCh ? "حذف الغرفة (مع وصلاتها)" : "حذف العلبة";
+  btn.onclick = () => {
+    arr.splice(arr.indexOf(item), 1);
+    if (isCh) state.mClosures = state.mClosures.filter((c) => c.chUid !== item.uid);
+    map.closePopup();
+    computeModel();
+  };
+  const pop = L.popup().setContent(btn);
+  m.on("click", () => {
+    if (isCh && (state.tool === "c8" || state.tool === "c6")) {
+      state.mClosures.push({ chUid: item.uid, ports: state.tool === "c8" ? 8 : 6 });
+      computeModel();
+    } else { pop.setLatLng(m.getLatLng()); pop.openOn(map); }
+  });
+}
+
+function renderMap() {
+  if (!map) return;
+  layerGroup.clearLayers();
+  const all = [];
+  if (state.olt) {
+    const m = L.marker([state.olt.lat, state.olt.lon], {
+      draggable: true,
+      icon: L.divIcon({ className: "", iconSize: [48, 26], iconAnchor: [24, 13],
+        html: '<div style="background:#0284c7;color:#fff;border-radius:6px;padding:3px 10px;font:bold 12px sans-serif;border:2px solid #fff;text-align:center">OLT</div>' })
+    }).addTo(layerGroup);
+    m.on("dragend", () => { const p = m.getLatLng(); state.olt = { lat: p.lat, lon: p.lng }; computeModel(); });
+  }
+  if (state.mode === "manual") {
+    state.mChambers.forEach((c, i) => { addManualMarker(c, state.mChambers, "ch", i); all.push([c.lat, c.lon]); });
+    state.mFats.forEach((f, k) => { addManualMarker(f, state.mFats, "fat", k); all.push([f.lat, f.lon]); });
+    const cnt = {};
+    state.mClosures.forEach((c) => {
+      const ch = state.mChambers.find((x) => x.uid === c.chUid);
+      if (ch) { cnt[c.chUid] = cnt[c.chUid] || 0; addClosureMarker(c, ch, cnt[c.chUid]++); }
+    });
+  }
+  state.points.forEach((b) => {
+    const isApt = b.fats > 1;
+    L.circleMarker([b.lat, b.lon], { radius: isApt ? 6 : 4, color: isApt ? "#f59e0b" : "#38bdf8", fillOpacity: 0.85 })
+      .bindPopup(`<b>${escapeHtml(b.name || "BLD")}</b><br>FAT: ${b.fats}`).addTo(layerGroup);
+    all.push([b.lat, b.lon]);
+  });
+  if (hasData()) {
+    const line = [];
+    state.chambers.forEach((ch) => {
+      line.push([ch.lat, ch.lon]);
+      if (state.mode !== "manual") L.marker([ch.lat, ch.lon]).bindTooltip(escapeHtml(ch.id)).addTo(layerGroup);
+    });
+    if (state.olt && state.chambers.length) {
+      if (state.routeActive && state.route.feeder) L.polyline(state.route.feeder.line, { color: "#38bdf8", weight: 5 }).addTo(layerGroup);
+      else L.polyline([[state.olt.lat, state.olt.lon], [state.chambers[0].lat, state.chambers[0].lon]], { color: "#38bdf8", weight: 3, dashArray: "6 4" }).addTo(layerGroup);
+    }
+    if (state.routeActive && state.route.line.length > 1) L.polyline(state.route.line, { color: "#10b981", weight: 4 }).addTo(layerGroup);
+    else if (line.length > 1) L.polyline(line, { color: "#10b981", weight: 3, dashArray: "6 4" }).addTo(layerGroup);
+    state.chambers.forEach((ch) => (ch.fatPts || []).forEach((p) => {
+      const r = state.branchCache[bKey(ch, p)];
+      const ok = r && !r.failed;
+      L.polyline(ok ? r.line : [[ch.lat, ch.lon], [p.lat, p.lon]], { color: "#c084fc", weight: ok ? 3 : 1.5, dashArray: ok ? null : "3 3" }).addTo(layerGroup);
+    }));
+    if (all.length && shouldFit) { map.fitBounds(L.latLngBounds(all).pad(0.1)); shouldFit = false; }
+  }
+}
+
+/* ---------- تتبع الشوارع (OSRM) ---------- */
+const routeSig = (chs) => chs.map((c) => c.lat.toFixed(6) + "," + c.lon.toFixed(6)).join("|");
+let routeTimer = null;
+function scheduleRoute(sig, olt, pts) {
+  clearTimeout(routeTimer);
+  routeTimer = setTimeout(() => fetchRoute(sig, olt, pts), 700);
+}
+function haversineMeters(a, b) {
+  const R = 6371000, t = (d) => (d * Math.PI) / 180;
+  const h = Math.sin(t(b.lat - a.lat) / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(t(b.lon - a.lon) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+async function routeVia(part) {
+  const bases = routeBases();
+  let err;
+  for (const b of bases) { try { return await osrm(b, part); } catch (e) { err = e; } }
+  throw err;
+}
+async function osrm(base, pts) {
+  if (base === "local") return localRoute(pts);
+  const path = pts.map((p) => p.lon.toFixed(6) + "," + p.lat.toFixed(6)).join(";");
+  const r = await fetch(`${base}${path}?overview=full&geometries=geojson`);
+  const j = await r.json();
+  if (j.code !== "Ok") throw new Error(j.code || "route");
+  return { route: j.routes[0], waypoints: j.waypoints };
+}
+const bKey = (a, b) => `${a.lat.toFixed(6)},${a.lon.toFixed(6)}|${b.lat.toFixed(6)},${b.lon.toFixed(6)}`;
+const branchPending = new Map();
+let branchTimer = null, branchBusy = false;
+function scheduleBranches(need) {
+  need.forEach((n) => branchPending.set(n.key, n));
+  clearTimeout(branchTimer);
+  branchTimer = setTimeout(runBranches, 800);
+}
+async function runBranches() {
+  if (branchBusy || !branchPending.size) return;
+  branchBusy = true;
+  const jobs = [...branchPending.values()];
+  branchPending.clear();
+  const note = $("routeNote");
+  let done = 0;
+  note.textContent = `جارٍ تتبع الشوارع للكبلات الفرعية (0/${jobs.length})…`;
+  let i = 0;
+  const worker = async () => {
+    while (i < jobs.length) {
+      const j = jobs[i++];
+      try {
+        const res = await routeVia([j.a, j.b]);
+        const coords = res.route.geometry.coordinates.map(([lo, la]) => [la, lo]);
+        const wd = (res.waypoints || []).reduce((a, w) => a + (w.distance || 0), 0); // مسافة الوصول من/إلى الطريق
+        state.branchCache[j.key] = { line: [[j.a.lat, j.a.lon], ...coords, [j.b.lat, j.b.lon]], len: res.route.distance + wd };
+      } catch (e) { state.branchCache[j.key] = { failed: true }; }
+      done++;
+      note.textContent = `جارٍ تتبع الشوارع للكبلات الفرعية (${done}/${jobs.length})…`;
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  branchBusy = false;
+  note.textContent = "تم تتبع الشوارع للكبلات الفرعية.";
+  computeModel();
+}
+async function fetchRoute(sig, olt, pts) {
+  const note = $("routeNote");
+  note.textContent = "جارٍ حساب المسار على الشوارع…";
+  const bases = routeBases();
+  const CH = 50; // حد نقاط الطلب الواحد، مع تداخل نقطة واحدة
+  try {
+    let line = [], legs = [], snapped = [], feeder = null;
+    if (olt) {
+      const fr = await routeVia([olt, pts[0]]);
+      feeder = { line: fr.route.geometry.coordinates.map(([lo, la]) => [la, lo]), len: fr.route.legs[0].distance };
+    }
+    for (let s = 0; s < pts.length - 1; s += CH - 1) {
+      const part = pts.slice(s, s + CH);
+      if (part.length < 2) break;
+      let res = null, err;
+      for (const b of bases) { try { res = await osrm(b, part); break; } catch (e) { err = e; } }
+      if (!res) throw err;
+      const geo = res.route.geometry.coordinates.map(([lo, la]) => [la, lo]);
+      line = line.concat(line.length ? geo.slice(1) : geo);
+      legs = legs.concat(res.route.legs.map((l) => l.distance));
+      res.waypoints.forEach((w, k) => { if (s === 0 || k > 0) snapped.push({ lat: w.location[1], lon: w.location[0] }); });
+    }
+    state.route = { key: sig, line, legs, snapped, feeder };
+    note.textContent = `تم تتبع الشوارع — التوزيع ${Math.round(legs.reduce((a, b) => a + b, 0))} م` + (feeder ? `، Feeder ${Math.round(feeder.len)} م (للكبل الواحد)` : "");
+  } catch (e) {
+    state.route = { key: sig, failed: true };
+    note.textContent = $("privEngine").checked ? "تعذّر إيجاد مسار على شوارعك (تأكد أن الخطوط متصلة وأن الغرف والعلب ضمن 250 م منها)؛ استُخدم خط مستقيم." : "تعذّر الاتصال بخدمة المسارات؛ استُخدم خط مستقيم وأطوال تقديرية.";
+  }
   computeModel();
 }
 
-const kmlEl = $("kmlInput") || $("kmlFileInput");
-kmlEl?.addEventListener("change", async (e) => {
+/* ---------- KML ---------- */
+function parseCoordsText(text) {
+  return text.split(/\s+/).map((s) => s.trim()).filter(Boolean).map((pair) => {
+    const a = pair.split(",").map(Number);
+    return a.length < 2 || Number.isNaN(a[0]) || Number.isNaN(a[1]) ? null : { lon: a[0], lat: a[1] };
+  }).filter(Boolean);
+}
+function parseKml(text) {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.querySelector("parsererror")) return null;
+  const items = [];
+  doc.querySelectorAll("Placemark").forEach((pm) => {
+    const node = pm.querySelector("coordinates");
+    if (!node) return;
+    const coords = parseCoordsText(node.textContent || "");
+    if (!coords.length) return;
+    items.push({
+      name: pm.querySelector("name")?.textContent?.trim() || "BLD",
+      coords,
+      lat: coords.reduce((a, c) => a + c.lat, 0) / coords.length,
+      lon: coords.reduce((a, c) => a + c.lon, 0) / coords.length,
+      apt: (pm.textContent || "").toLowerCase().includes("apartments")
+    });
+  });
+  return items;
+}
+function polygonCenter(coords) {
+  return { lat: coords.reduce((a, c) => a + c.lat, 0) / coords.length, lon: coords.reduce((a, c) => a + c.lon, 0) / coords.length };
+}
+function setPoints(points) {
+  state.points = points;
+  shouldFit = true;
+  const total = points.reduce((a, p) => a + p.fats, 0);
+  if (total > 0) $("fatCount").value = total;
+}
+function applyBlock(coords) {
+  if (coords.length < 3) { alert("أدخل 3 نقاط على الأقل لتحديد حدود الكتلة."); return; }
+  const fats = Math.round(num("blockFatPerBuilding", 1, 1));
+  const c = polygonCenter(coords);
+  state.blocks = [{ id: "BLK-1", coords }];
+  setPoints([{ name: "BLK-1", lat: c.lat, lon: c.lon, fats }]);
+  renderBlocks();
+  computeModel();
+}
+function renderBlocks() {
+  renderStreets();
+  if (!blockGroup) return;
+  blockGroup.clearLayers();
+  state.blocks.forEach((bl) => {
+    if (!bl.coords || bl.coords.length < 3) return;
+    const poly = L.polygon(bl.coords.map((c) => [c.lat, c.lon]), { color: "#22c55e", weight: 2, fillOpacity: 0.14 }).addTo(blockGroup);
+    // تعديل المضلع بأداة Edit يحدّث الإحداثيات والحسابات
+    poly.on("pm:edit", () => {
+      const coords = (poly.getLatLngs()[0] || []).map((p) => ({ lat: p.lat, lon: p.lng }));
+      if (coords.length < 3) return;
+      const c = polygonCenter(coords);
+      state.blocks[0].coords = coords;
+      if (state.points[0]) { state.points[0].lat = c.lat; state.points[0].lon = c.lon; }
+      $("blockCoords").value = coords.map((q) => `${q.lon.toFixed(6)},${q.lat.toFixed(6)}`).join("\n");
+      computeModel();
+    });
+    // حذف المضلع بأداة Remove يلغي الكتلة
+    poly.on("pm:remove", () => {
+      state.blocks = []; state.points = [];
+      $("blockCoords").value = "";
+      computeModel();
+    });
+  });
+}
 
+$("kmlInput").addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  const xmlText = await file.text();
-  const buildings = parseKmlBuildings(xmlText);
-
-  if (buildings.length > 1) {
-    const mult = Math.max(1, parseInt($("blockFatPerBuilding")?.value || "1", 10));
-    const totalFats = buildings.reduce((sum, b) => sum + b.suggestedFats * mult, 0);
-
-    state.blocks = state.blocks || [];
-    state.blocks.push({
-      id: `KML-${state.blocks.length + 1}`,
-      buildingsCount: buildings.length,
-      fatCount: totalFats
-    });
-
-    state.points = (state.points || []).concat(
-      buildings.map((b, i) => ({
-        id: `BLD-${i + 1}`,
-        lat: b.lat,
-        lon: b.lon,
-        fats: b.suggestedFats * mult
-      }))
-    );
-
-    if ($("fatCount")) {
-      $("fatCount").value = String((parseInt($("fatCount").value || "0", 10)) + totalFats);
-    }
-    if ($("blockCoords")) {
-      $("blockCoords").value = buildings.map(b => `${b.lon.toFixed(6)},${b.lat.toFixed(6)}`).join("\n");
-    }    renderGeoMapFromBuildings(buildings);
-
-    computeModel();
+  const text = await file.text();
+  e.target.value = ""; // يسمح برفع نفس الملف مجدداً
+  loadKmlText(text);
+});
+$("kmlPasteBtn").addEventListener("click", () => loadKmlText($("kmlPaste").value));
+function loadKmlText(text) {
+  const items = parseKml(text);
+  if (!items) { alert("ملف KML غير صالح."); return; }
+  if (!items.length) { alert("لم يتم العثور على عناصر Placemark في الملف."); return; }
+  const mult = Math.round(num("blockFatPerBuilding", 1, 1));
+  if (items.length === 1 && items[0].coords.length >= 3) {
+    $("blockCoords").value = items[0].coords.map((c) => `${c.lon},${c.lat}`).join("\n");
+    applyBlock(items[0].coords);
     return;
   }
+  state.blocks = [];
+  renderBlocks();
+  setPoints(items.map((b) => ({ name: b.name, lat: b.lat, lon: b.lon, fats: (b.apt ? 2 : 1) * mult })));
+  computeModel();
+}
 
-  const coords = parseKmlPolygon(xmlText);
-  if ($("blockCoords") && coords.length) {
-    $("blockCoords").value = coords.map(c => `${c.lon},${c.lat}`).join("\n");
-  }
-  applyBlockToPlanner(coords);
+$("applyBlockBtn").addEventListener("click", () => applyBlock(parseCoordsText($("blockCoords").value || "")));
+$("recalcBtn").addEventListener("click", computeModel);
+$("streetRoute").addEventListener("change", computeModel);
+const ZS = [0.75, 1, 1.5, 2, 3, 4];
+function setZoom(d) {
+  const i = Math.max(0, Math.min(ZS.length - 1, ZS.indexOf(state.svgZoom) + d));
+  state.svgZoom = ZS[i];
+  $("svgZoomLbl").textContent = Math.round(state.svgZoom * 100) + "%";
+  renderSvg(getCfg());
+}
+$("svgZoomIn").addEventListener("click", () => setZoom(1));
+$("svgZoomOut").addEventListener("click", () => setZoom(-1));
+const CAPS = [12, 36, 96];
+function cycleSeg(uid) {
+  const cur = state.segCaps[uid] || getCfg().distCap;
+  state.segCaps[uid] = CAPS[(CAPS.indexOf(cur) + 1) % CAPS.length];
+  computeModel();
+}
+$("capAutoBtn").addEventListener("click", () => {
+  state.chambers.slice(0, -1).forEach((c, i) => { state.segCaps[c.uid] = CAPS.find((x) => x >= state.downstream[i]) || 96; });
+  computeModel();
 });
-
-
-$("applyBlockBtn")?.addEventListener("click", () => {
-  applyBlockToPlanner(parseCoordsText($("blockCoords")?.value || ""));
+$("capResetBtn").addEventListener("click", () => { state.segCaps = {}; computeModel(); });
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => renderSvg(getCfg()), 250); });
+function setTool(t) {
+  state.tool = state.tool === t ? null : t;
+  $("toolCh").classList.toggle("success", state.tool === "ch");
+  $("toolFat").classList.toggle("success", state.tool === "fat");
+  $("toolC8").classList.toggle("success", state.tool === "c8");
+  $("toolC6").classList.toggle("success", state.tool === "c6");
+  if (map) map.getContainer().style.cursor = state.tool ? "crosshair" : "";
+  $("routeNote").textContent = state.tool === "ch" ? "انقر الخريطة لإضافة غرف CH بالترتيب…" : state.tool === "fat" ? "انقر عند مدخل كل مبنى لإضافة علبة FAT…" : state.tool ? `انقر على الغرفة CH نفسها لوضع وصلة ${state.tool === "c8" ? 8 : 6} منفذ داخلها…` : "";
+}
+$("toolCh").addEventListener("click", () => setTool("ch"));
+$("toolFat").addEventListener("click", () => setTool("fat"));
+$("toolC8").addEventListener("click", () => setTool("c8"));
+$("toolC6").addEventListener("click", () => setTool("c6"));
+$("manualClearBtn").addEventListener("click", () => { state.mChambers = []; state.mFats = []; state.mClosures = []; computeModel(); });
+$("planMode").addEventListener("change", (e) => {
+  state.mode = e.target.value;
+  const man = state.mode === "manual";
+  $("manualBox").style.display = man ? "block" : "none";
+  $("fatCount").disabled = man;
+  if (!man && state.tool) setTool(state.tool);
+  computeModel();
 });
-
-
-    $("recalcBtn").addEventListener("click", computeModel);
-    $("csvBtn").addEventListener("click", exportCsv);
-
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
-        btn.classList.add("active");
-        $(btn.getAttribute("data-tab")).style.display = "block";
-      });
-    });
-
+$("oltBtn").addEventListener("click", () => {
+  if (!map) return;
+  if (state.tool) setTool(state.tool);
+  $("routeNote").textContent = "انقر على الخريطة لتحديد موقع OLT…";
+  map.getContainer().style.cursor = "crosshair";
+  map.once("click", (e) => {
+    map.getContainer().style.cursor = "";
+    state.olt = { lat: e.latlng.lat, lon: e.latlng.lng };
     computeModel();
-    (function mountBlockUi() {
-  if ($("applyBlockBtn")) return;
-  const anchor = $("sampleBtn")?.parentElement || document.querySelector(".tab-panel") || document.body;
-  const box = document.createElement("div");
-  box.style.cssText = "margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel-2);";
-  box.innerHTML = `
-    <label for="kmlFileInput">استيراد كتلة (KML):</label>
-    <input type="file" id="kmlFileInput" accept=".kml" />
-    <label for="blockCoords" style="display:block;margin-top:8px;">إحداثيات الكتلة (lon,lat):</label>
-    <textarea id="blockCoords" rows="3" style="width:100%;"></textarea>
-    <label for="blockFatPerBuilding" style="display:block;margin-top:8px;">علب FAT للكتلة:</label>
-    <input type="number" id="blockFatPerBuilding" value="3" min="1" />
-    <button type="button" id="applyBlockBtn" style="margin-top:8px;">تخطيط الكتلة</button>
-  `;
-  anchor.appendChild(box);
-
-  $("kmlFileInput")?.addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const coords = parseKmlPolygon(await file.text());
-    if ($("blockCoords") && coords.length) {
-      $("blockCoords").value = coords.map(c => `${c.lon},${c.lat}`).join("\n");
-    }
-    applyBlockToPlanner(coords);
   });
+});
+$("oltClearBtn").addEventListener("click", () => { state.olt = null; computeModel(); });
+$("csvBtn").addEventListener("click", exportCsv);
+$("sampleBtn").addEventListener("click", () => {
+  state.points = []; state.blocks = [];
+  renderBlocks();
+  Object.entries({ feederCap: 144, feederCount: 1, distCap: 96, branchCap: 4, fatCap: 16, fatCount: 12, marginPct: 15, fatsPerChamber: 3, splitterRatio: 0 })
+    .forEach(([k, v]) => ($(k).value = v));
+  computeModel();
+});
 
-  $("applyBlockBtn")?.addEventListener("click", () => {
-    applyBlockToPlanner(parseCoordsText($("blockCoords")?.value || ""));
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach((p) => (p.style.display = "none"));
+    btn.classList.add("active");
+    $(btn.dataset.tab).style.display = "block";
+    if (btn.dataset.tab === "mapTab" && map) setTimeout(() => map.invalidateSize(), 50);
+    if (btn.dataset.tab === "mapTab") renderSvg(getCfg());
   });
-})();
-computeModel();
-    (function layoutSvgAsRectangle() {
-  function arrangeRect() {
-    const svg = document.querySelector("svg");
-    if (!svg) return;
+});
 
-    const vb = (svg.getAttribute("viewBox") || "0 0 1000 500").split(/\s+/).map(Number);
-    const W = vb[2] || 1000;
-    const H = vb[3] || 500;
-
-    // إطار المستطيل الداخلي
-    const padX = 70;
-    const padY = 65;
-    const rectX = padX;
-    const rectY = padY;
-    const rectW = Math.max(300, W - padX * 2);
-    const rectH = Math.max(220, H - padY * 2);
-
-    // رسم حدود المستطيل مرة واحدة إن لم تكن موجودة
-    let frame = svg.querySelector("#rect-layout-frame");
-    if (!frame) {
-      frame = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-      frame.setAttribute("id", "rect-layout-frame");
-      frame.setAttribute("fill", "none");
-      frame.setAttribute("stroke", "#334155");
-      frame.setAttribute("stroke-dasharray", "6 4");
-      frame.setAttribute("stroke-width", "2");
-      frame.setAttribute("rx", "12");
-      svg.insertBefore(frame, svg.firstChild);
-    }
-    frame.setAttribute("x", rectX);
-    frame.setAttribute("y", rectY);
-    frame.setAttribute("width", rectW);
-    frame.setAttribute("height", rectH);
-
-    // جمع العقد (غرف CH أو مجموعات العناصر) وتوزيعها على محيط المستطيل
-    const nodes = Array.from(svg.querySelectorAll("g.node, [data-node], g")).filter(g => {
-      const t = (g.textContent || "").trim();
-      return /\bCH[-_ ]?\d+/i.test(t) || /FAT/i.test(t);
-    });
-
-    if (!nodes.length) return;
-
-    // ترتيب محيطي: أعلى -> يمين -> أسفل -> يسار
-    const perimeter = 2 * (rectW + rectH);
-    nodes.forEach((el, idx) => {
-      const dist = ((idx + 0.5) / nodes.length) * perimeter;
-      let x = rectX, y = rectY;
-
-      if (dist <= rectW) {
-        x = rectX + dist;
-        y = rectY;
-      } else if (dist <= rectW + rectH) {
-        x = rectX + rectW;
-        y = rectY + (dist - rectW);
-      } else if (dist <= 2 * rectW + rectH) {
-        x = rectX + rectW - (dist - (rectW + rectH));
-        y = rectY + rectH;
-      } else {
-        x = rectX;
-        y = rectY + rectH - (dist - (2 * rectW + rectH));
-      }
-
-      el.setAttribute("transform", `translate(${Math.round(x - 35)}, ${Math.round(y - 18)})`);
-    });
-  }
-
-  const origCompute = window.computeModel;
-  if (typeof origCompute === "function") {
-    window.computeModel = function (...args) {
-      const res = origCompute.apply(this, args);
-      requestAnimationFrame(arrangeRect);
-      return res;
-    };
-  }
-  setTimeout(arrangeRect, 150);
-})();
-let geoMapInstance = null;
-let geoLayerGroup = null;
-
-function renderGeoMapFromBuildings(buildings) {
-  const container = document.getElementById("geoMap");
-  if (!container || !Array.isArray(buildings) || !buildings.length) return;
-  if (!window.L) {
-    console.warn("Leaflet لم يتم تحميله");
-    return;
-  }
-
-  container.style.display = "block";
-
-  if (!geoMapInstance) {
-    geoMapInstance = L.map("geoMap").setView([buildings[0].lat, buildings[0].lon], 16);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(geoMapInstance);
-    geoLayerGroup = L.layerGroup().addTo(geoMapInstance);
-  }
-  if (geoMapInstance && !geoMapInstance._pmReady) {
-    if (geoMapInstance.pm && typeof geoMapInstance.pm.addControls === "function") {
-      geoMapInstance._pmReady = true;
-
-      geoMapInstance.pm.addControls({
-        position: "topleft",
-        drawPolygon: true,
-        drawPolyline: true,
-        drawRectangle: false,
-        drawCircle: false,
-        drawCircleMarker: false,
-        drawMarker: false,
-        editMode: true,
-        dragMode: false,
-        cutPolygon: false,
-        removalMode: true
-      });
-
-      geoMapInstance.on("pm:create", (e) => {
-        if (e.shape !== "Polygon") return;
-        const ring = e.layer.getLatLngs()[0] || [];
-        const lines = ring.map(pt => `${pt.lng.toFixed(6)},${pt.lat.toFixed(6)}`);
-        const box = document.getElementById("blockCoords");
-        if (box) {
-          box.value = lines.join("\n");
-          box.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-      });
-        } else {
-      console.warn("Leaflet-Geoman غير محمّل على الخريطة", {
-        hasLPM: !!window.L?.PM,
-        hasMapPM: !!geoMapInstance.pm
-      });
-    }
-  }
-
-  geoLayerGroup.clearLayers();
-
-
-  // تجميع المباني في مجموعات (كل ~12 مبنى = غرفة توزيع CH تقريبية)
-  const groupSize = 12;
-  const latLngs = [];
-
-  buildings.forEach((b, idx) => {
-    const pt = [b.lat, b.lon];
-    latLngs.push(pt);
-
-    const isApt = (b.suggestedFats || 1) > 1;
-    L.circleMarker(pt, {
-      radius: isApt ? 6 : 4,
-      color: isApt ? "#f59e0b" : "#38bdf8",
-      fillOpacity: 0.85
-    })
-      .bindPopup(`<b>${b.name || "BLD"}</b><br>FAT: ${b.suggestedFats || 1}`)
-      .addTo(geoLayerGroup);
-
-    if (idx % groupSize === 0) {
-      const chNum = Math.floor(idx / groupSize) + 1;
-      L.marker(pt).bindTooltip(`CH-${String(chNum).padStart(2, "0")}`).addTo(geoLayerGroup);
-    }
-  });
-const rawPoly = document.getElementById("blockCoords")?.value || "";
-const polyLatLngs = rawPoly
-  .split(/\r?\n/)
-  .map(line => line.trim())
-  .filter(Boolean)
-  .map(line => line.split(",").map(Number))
-  .filter(([lon, lat]) => Number.isFinite(lat) && Number.isFinite(lon))
-  .map(([lon, lat]) => [lat, lon]);
-
-if (polyLatLngs.length >= 3) {
-  L.polygon(polyLatLngs, {
-    color: "#22c55e",
-    weight: 2,
-    fillColor: "#22c55e",
-    fillOpacity: 0.14
-  }).addTo(geoLayerGroup);
+/* ---------- CSV ---------- */
+function csvCell(v) {
+  let s = String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; // منع حقن الصيغ
+  return `"${s.replace(/"/g, '""')}"`;
+}
+function exportCsv() {
+  const L = [];
+  L.push(csvCell("أولاً: جدول الكبلات"));
+  L.push(["المستوى", "السعة", "العدد", "الطول الفعلي", "الطول + الهامش"].map(csvCell).join(","));
+  state.cables.forEach((c) => L.push([c.level, c.cap, c.count, c.actual, c.withMargin].map(csvCell).join(",")));
+  L.push("", csvCell("ثانياً: غرف التوزيع (CH)"));
+  L.push(["الغرفة", "Lat", "Lon", "الكبلات", "الوصلات", "العلب", "Closures"].map(csvCell).join(","));
+  state.chambers.forEach((c) => L.push([c.id, c.lat.toFixed(6), c.lon.toFixed(6), c.cablesSummary, c.splices, c.fatsServed, c.closures.map((x) => x.ports + " منفذ").join(" + ")].map(csvCell).join(",")));
+  L.push("", csvCell("ثالثاً: ملخص الكميات (BOM)"));
+  L.push(["البند", "الكمية", "الوحدة", "ملاحظات"].map(csvCell).join(","));
+  state.bom.forEach((r) => L.push([r.item, r.qty, r.unit, r.notes].map(csvCell).join(",")));
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + L.join("\n")], { type: "text/csv;charset=utf-8;" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = "ftth_plan_bom.csv"; a.click();
+  URL.revokeObjectURL(url);
 }
 
-  // مسار Feeder / Distribution تقريبي يربط مراكز المجموعات
-  const chPoints = buildings.filter((_, i) => i % groupSize === 0).map(b => [b.lat, b.lon]);
-  if (chPoints.length > 1) {
-    L.polyline(chPoints, { color: "#10b981", weight: 3, dashArray: "6 4" }).addTo(geoLayerGroup);
-  }
-
-  geoMapInstance.fitBounds(L.latLngBounds(latLngs).pad(0.1));
-  setTimeout(() => geoMapInstance.invalidateSize(), 100);
+/* ---------- طبقات GIS / CAD ومحرك المسارات الخاص ---------- */
+const xe = (s) => String(s).replace(/[&<>]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[m]));
+function downloadText(name, text, mime) {
+  const url = URL.createObjectURL(new Blob([text], { type: mime + ";charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+// إسقاط UTM (WGS84)
+const WA = 6378137, WE2 = 0.0066943799901413165, WEP2 = WE2 / (1 - WE2), K0 = 0.9996;
+const utmLon0 = (z) => (((z - 1) * 6 - 180 + 3) * Math.PI) / 180;
+function utmFwd(lat, lon, zone) {
+  const phi = (lat * Math.PI) / 180, lam = (lon * Math.PI) / 180;
+  const N = WA / Math.sqrt(1 - WE2 * Math.sin(phi) ** 2), T = Math.tan(phi) ** 2, C = WEP2 * Math.cos(phi) ** 2, A = Math.cos(phi) * (lam - utmLon0(zone));
+  const M = WA * ((1 - WE2 / 4 - (3 * WE2 ** 2) / 64 - (5 * WE2 ** 3) / 256) * phi - ((3 * WE2) / 8 + (3 * WE2 ** 2) / 32 + (45 * WE2 ** 3) / 1024) * Math.sin(2 * phi) + ((15 * WE2 ** 2) / 256 + (45 * WE2 ** 3) / 1024) * Math.sin(4 * phi) - ((35 * WE2 ** 3) / 3072) * Math.sin(6 * phi));
+  const x = K0 * N * (A + ((1 - T + C) * A ** 3) / 6 + ((5 - 18 * T + T * T + 72 * C - 58 * WEP2) * A ** 5) / 120) + 500000;
+  const y = K0 * (M + N * Math.tan(phi) * ((A * A) / 2 + ((5 - T + 9 * C + 4 * C * C) * A ** 4) / 24 + ((61 - 58 * T + T * T + 600 * C - 330 * WEP2) * A ** 6) / 720));
+  return [x, y];
+}
+function utmInv(x, y, zone) {
+  const e1 = (1 - Math.sqrt(1 - WE2)) / (1 + Math.sqrt(1 - WE2));
+  const mu = (y / K0) / (WA * (1 - WE2 / 4 - (3 * WE2 ** 2) / 64 - (5 * WE2 ** 3) / 256));
+  const p1 = mu + ((3 * e1) / 2 - (27 * e1 ** 3) / 32) * Math.sin(2 * mu) + ((21 * e1 ** 2) / 16 - (55 * e1 ** 4) / 32) * Math.sin(4 * mu) + ((151 * e1 ** 3) / 96) * Math.sin(6 * mu) + ((1097 * e1 ** 4) / 512) * Math.sin(8 * mu);
+  const s = Math.sin(p1), N1 = WA / Math.sqrt(1 - WE2 * s * s), T1 = Math.tan(p1) ** 2, C1 = WEP2 * Math.cos(p1) ** 2, R1 = (WA * (1 - WE2)) / Math.pow(1 - WE2 * s * s, 1.5), D = (x - 500000) / (N1 * K0);
+  const phi = p1 - ((N1 * Math.tan(p1)) / R1) * ((D * D) / 2 - ((5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * WEP2) * D ** 4) / 24 + ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * WEP2 - 3 * C1 * C1) * D ** 6) / 720);
+  const lam = utmLon0(zone) + (D - ((1 + 2 * T1 + C1) * D ** 3) / 6 + ((5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * WEP2 + 24 * T1 * T1) * D ** 5) / 120) / Math.cos(p1);
+  return [(phi * 180) / Math.PI, (lam * 180) / Math.PI];
 }
 
-  </script>
+// جمع طبقات التخطيط للتصدير
+function gisLayers() {
+  const chs = state.chambers, cfg = getCfg(), pts = [], lines = [];
+  const fCap = `${cfg.feederCount > 1 ? cfg.feederCount + "×" : ""}${cfg.feederCap}F`;
+  if (state.olt) pts.push({ layer: "OLT", name: "OLT", lat: state.olt.lat, lon: state.olt.lon, props: { feeder: fCap } });
+  chs.forEach((c) => pts.push({ layer: "CH", name: c.id, lat: c.lat, lon: c.lon, props: { fats: c.fatsHere, splices: c.splices, closures: c.closures.map((x) => x.ports + "P").join("+"), cables: c.cablesSummary } }));
+  chs.forEach((c) => (c.fatPts || []).forEach((f) => pts.push({ layer: "FAT", name: f.name || "FAT", lat: f.lat, lon: f.lon, props: { chamber: c.id, ports: cfg.fatCap } })));
+  if (state.olt && chs.length) {
+    const fr = state.routeActive && state.route.feeder;
+    lines.push({ layer: "FEEDER", name: "Feeder", coords: fr ? state.route.feeder.line : [[state.olt.lat, state.olt.lon], [chs[0].lat, chs[0].lon]], props: { cap: fCap, length_m: Math.round(fr ? state.route.feeder.len : haversineMeters(state.olt, chs[0])) } });
+  }
+  if (chs.length > 1) {
+    const segs = chs.slice(0, -1).map((c, i) => ({ i, cap: (state.segCaps[c.uid] || cfg.distCap) + "F", len: Math.round(state.routeActive && state.route.legs[i] != null ? state.route.legs[i] : haversineMeters(c, chs[i + 1])) }));
+    lines.push({ layer: "DIST", name: "Distribution", coords: state.routeActive && state.route.line.length > 1 ? state.route.line : chs.map((c) => [c.lat, c.lon]), props: { segments: segs.map((s) => `${chs[s.i].id}-${chs[s.i + 1].id} ${s.cap} ${s.len}m`).join("; ") }, segs });
+  }
+  chs.forEach((c) => (c.fatPts || []).forEach((f) => {
+    const r = state.branchCache[bKey(c, f)], ok = r && !r.failed;
+    lines.push({ layer: "BRANCH", name: `${c.id}-${f.name || "FAT"}`, coords: ok ? r.line : [[c.lat, c.lon], [f.lat, f.lon]], props: { cap: cfg.branchCap + "F", length_m: Math.round(ok ? r.len : haversineMeters(c, f)) } });
+  }));
+  state.streets.forEach((l, i) => lines.push({ layer: "STREETS", name: "Street " + (i + 1), coords: l, props: {} }));
+  return { pts, lines };
+}
+function exportGeoJson() {
+  const { pts, lines } = gisLayers();
+  const fc = { type: "FeatureCollection", features: [
+    ...pts.map((p) => ({ type: "Feature", properties: { layer: p.layer, name: p.name, ...p.props }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })),
+    ...lines.map((l) => ({ type: "Feature", properties: { layer: l.layer, name: l.name, ...l.props }, geometry: { type: "LineString", coordinates: l.coords.map(([la, lo]) => [lo, la]) } }))
+  ] };
+  downloadText("ftth_plan.geojson", JSON.stringify(fc), "application/geo+json");
+}
+function exportKml() {
+  const { pts, lines } = gisLayers();
+  const col = { FEEDER: "fff8bd38", DIST: "ffbfd42d", BRANCH: "fffc84c0", STREETS: "ff999999" };
+  const desc = (pr) => Object.entries(pr).map(([k, v]) => `${k}: ${v}`).join("\n");
+  const body = ["OLT", "CH", "FAT", "FEEDER", "DIST", "BRANCH", "STREETS"].map((L) => {
+    const items = [
+      ...pts.filter((p) => p.layer === L).map((p) => `<Placemark><name>${xe(p.name)}</name><description>${xe(desc(p.props))}</description><Point><coordinates>${p.lon},${p.lat},0</coordinates></Point></Placemark>`),
+      ...lines.filter((l) => l.layer === L).map((l) => `<Placemark><name>${xe(l.name)}</name><description>${xe(desc(l.props))}</description><Style><LineStyle><color>${col[L]}</color><width>3</width></LineStyle></Style><LineString><tessellate>1</tessellate><coordinates>${l.coords.map(([la, lo]) => lo + "," + la + ",0").join(" ")}</coordinates></LineString></Placemark>`)
+    ];
+    return items.length ? `<Folder><name>${L}</name>${items.join("")}</Folder>` : "";
+  }).join("");
+  downloadText("ftth_plan.kml", `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>FTTH Plan</name>${body}</Document></kml>`, "application/vnd.google-earth.kml+xml");
+}
+function exportDxf() {
+  const zone = Math.round(num("utmZone", 37, 1)), { pts, lines } = gisLayers();
+  const LAY = { OLT: 5, CH: 30, FAT: 6, FEEDER: 4, DIST: 3, BRANCH: 190, STREETS: 8, TEXT: 7 };
+  const o = [], g = (c, v) => o.push(c, v), XY = (la, lo) => utmFwd(la, lo, zone), f3 = (v) => v.toFixed(3);
+  g(999, `UTM zone ${zone}N WGS84 EPSG:${32600 + zone} - units: meters`);
+  g(0, "SECTION"); g(2, "HEADER"); g(9, "$ACADVER"); g(1, "AC1009"); g(0, "ENDSEC");
+  g(0, "SECTION"); g(2, "TABLES"); g(0, "TABLE"); g(2, "LAYER"); g(70, Object.keys(LAY).length);
+  Object.entries(LAY).forEach(([n, c]) => { g(0, "LAYER"); g(2, n); g(70, 0); g(62, c); g(6, "CONTINUOUS"); });
+  g(0, "ENDTAB"); g(0, "ENDSEC");
+  g(0, "SECTION"); g(2, "ENTITIES");
+  const text = (x, y, h, t) => { g(0, "TEXT"); g(8, "TEXT"); g(10, f3(x)); g(20, f3(y)); g(30, 0); g(40, h); g(1, t); };
+  lines.forEach((l) => {
+    g(0, "POLYLINE"); g(8, l.layer); g(66, 1); g(70, 0);
+    l.coords.forEach(([la, lo]) => { const [x, y] = XY(la, lo); g(0, "VERTEX"); g(8, l.layer); g(10, f3(x)); g(20, f3(y)); g(30, 0); });
+    g(0, "SEQEND"); g(8, l.layer);
+    if (l.layer === "FEEDER" || l.layer === "BRANCH") { const m = l.coords[Math.floor(l.coords.length / 2)], [x, y] = XY(m[0], m[1]); text(x + 1, y + 1, 2.5, `${l.props.cap} ${l.props.length_m}m`); }
+    if (l.segs) l.segs.forEach((s) => { const a = state.chambers[s.i], b = state.chambers[s.i + 1], [x1, y1] = XY(a.lat, a.lon), [x2, y2] = XY(b.lat, b.lon); text((x1 + x2) / 2 + 1, (y1 + y2) / 2 + 1, 3, `${s.cap} ${s.len}m`); });
+  });
+  pts.forEach((p) => {
+    const [x, y] = XY(p.lat, p.lon), r = p.layer === "OLT" ? 6 : p.layer === "CH" ? 4 : 2.5;
+    g(0, "CIRCLE"); g(8, p.layer); g(10, f3(x)); g(20, f3(y)); g(30, 0); g(40, r);
+    text(x + r + 1, y + r + 1, 3, p.name + (p.props.closures ? " [" + p.props.closures + "]" : ""));
+  });
+  g(0, "ENDSEC"); g(0, "EOF");
+  downloadText("ftth_plan.dxf", o.join("\n"), "application/dxf");
+}
+
+// استيراد الشوارع
+function geoJsonLines(o, out = []) {
+  if (!o) return out;
+  if (o.type === "FeatureCollection") o.features.forEach((f) => geoJsonLines(f, out));
+  else if (o.type === "Feature") geoJsonLines(o.geometry, out);
+  else if (o.type === "GeometryCollection") o.geometries.forEach((x) => geoJsonLines(x, out));
+  else if (o.type === "LineString") out.push(o.coordinates.map(([lo, la]) => [la, lo]));
+  else if (o.type === "MultiLineString") o.coordinates.forEach((c) => out.push(c.map(([lo, la]) => [la, lo])));
+  return out;
+}
+function parseDxfLines(text, zone) {
+  const L = text.split(/\r?\n/), pr = [];
+  for (let k = 0; k + 1 < L.length; k += 2) pr.push([parseInt(L[k], 10), L[k + 1].trim()]);
+  const out = [], conv = (x, y) => (Math.abs(x) <= 180 && Math.abs(y) <= 90 ? [y, x] : utmInv(x, y, zone)); // درجات أو UTM
+  let cur = null, vtx = null, on = false;
+  const flush = () => {
+    if (cur) {
+      let p = cur.pts;
+      if (cur.t === "L" && cur.x1 != null && cur.x2 != null) p = [[cur.x1, cur.y1], [cur.x2, cur.y2]];
+      if (p.length > 1) out.push(p.map(([x, y]) => conv(x, y)));
+    }
+    cur = null;
+  };
+  const endV = () => { if (vtx && cur && vtx.x != null && vtx.y != null) cur.pts.push([vtx.x, vtx.y]); vtx = null; };
+  for (const [c, v] of pr) {
+    if (c === 2 && v === "ENTITIES") { on = true; continue; }
+    if (!on) continue;
+    if (c === 0) {
+      endV();
+      if (v === "ENDSEC") break;
+      if (v === "VERTEX") { vtx = {}; continue; }
+      if (v === "SEQEND") { flush(); continue; }
+      flush();
+      if (v === "LINE") cur = { t: "L", pts: [] };
+      else if (v === "LWPOLYLINE") cur = { t: "P", pts: [] };
+      else if (v === "POLYLINE") cur = { t: "V", pts: [] };
+      continue;
+    }
+    if (!cur) continue;
+    const f = parseFloat(v);
+    if (vtx) { if (c === 10) vtx.x = f; else if (c === 20) vtx.y = f; }
+    else if (cur.t === "L") { if (c === 10) cur.x1 = f; else if (c === 20) cur.y1 = f; else if (c === 11) cur.x2 = f; else if (c === 21) cur.y2 = f; }
+    else if (cur.t === "P") { if (c === 10) cur.px = f; else if (c === 20 && cur.px != null) cur.pts.push([cur.px, f]); }
+  }
+  flush();
+  return out;
+}
+function importGisText(text) {
+  const t = (text || "").trim();
+  let lines = [];
+  try {
+    if (t[0] === "{") lines = geoJsonLines(JSON.parse(t));
+    else if (/<kml|<Placemark/i.test(t)) {
+      new DOMParser().parseFromString(t, "application/xml").querySelectorAll("LineString coordinates").forEach((n) => {
+        const ln = parseCoordsText(n.textContent || "").map((c) => [c.lat, c.lon]);
+        if (ln.length > 1) lines.push(ln);
+      });
+    } else if (/SECTION/.test(t)) lines = parseDxfLines(t, Math.round(num("utmZone", 37, 1)));
+  } catch (e) { alert("تعذّر قراءة الملف."); return; }
+  if (!lines.length) { alert("لم أجد خطوطاً في الملف (LineString أو LINE أو LWPOLYLINE)."); return; }
+  state.streets = state.streets.concat(lines);
+  routesChanged();
+  if (map) map.fitBounds(L.latLngBounds(lines.flat()).pad(0.1));
+}
+let streetGroup = null;
+function renderStreets() {
+  $("streetCount").textContent = state.streets.length;
+  if (!streetGroup) return;
+  streetGroup.clearLayers();
+  state.streets.forEach((l) => L.polyline(l, { color: "#94a3b8", weight: 2, interactive: false }).addTo(streetGroup));
+}
+function routesChanged() {
+  state.route = null; state.branchCache = {}; state.graph = null;
+  renderStreets();
+  computeModel();
+}
+
+// محرك المسارات الخاص: رسم بياني من الشوارع + Dijkstra داخل المتصفح
+const routeBases = () => ($("privEngine").checked && state.streets.length ? ["local"] : ["https://routing.openstreetmap.de/routed-foot/route/v1/driving/", "https://router.project-osrm.org/route/v1/foot/"]);
+function buildGraph() {
+  const lines = state.streets.filter((l) => l.length > 1);
+  if (!lines.length) return null;
+  const kx = 111320 * Math.cos((lines[0][0][0] * Math.PI) / 180), ky = 110540, tol = 4;
+  const nodes = [], adj = [], grid = new Map();
+  const projSeg = (P, A, B) => {
+    const dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy;
+    let t = L2 ? ((P.x - A.x) * dx + (P.y - A.y) * dy) / L2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const x = A.x + t * dx, y = A.y + t * dy;
+    return { t, d: Math.hypot(P.x - x, P.y - y), x, y };
+  };
+  const addNode = (p) => {
+    const x = p[1] * kx, y = p[0] * ky, cx = Math.round(x / tol), cy = Math.round(y / tol);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const arr = grid.get(cx + i + "," + (cy + j));
+      if (arr) for (const id of arr) if (Math.hypot(nodes[id].x - x, nodes[id].y - y) <= tol) return id;
+    }
+    const id = nodes.length, k = cx + "," + cy;
+    nodes.push({ lat: p[0], lon: p[1], x, y }); adj.push(new Map());
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(id);
+    return id;
+  };
+  const link = (a, b) => { if (a === b) return; const w = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].y - nodes[b].y); adj[a].set(b, w); adj[b].set(a, w); };
+  const ends = [];
+  lines.forEach((ln) => {
+    let prev = null;
+    ln.forEach((p) => { const id = addNode(p); if (prev !== null) link(prev, id); prev = id; });
+    ends.push(addNode(ln[0]), addNode(ln[ln.length - 1]));
+  });
+  // وصل نهايات الخطوط بالخطوط القريبة (تقاطعات T) ضمن 6 م
+  ends.forEach((e) => {
+    let best = null;
+    for (let a = 0; a < nodes.length; a++) for (const b of adj[a].keys()) {
+      if (b < a || a === e || b === e) continue;
+      const r = projSeg(nodes[e], nodes[a], nodes[b]);
+      if (r.t > 0.02 && r.t < 0.98 && r.d <= 6 && (!best || r.d < best.d)) best = { a, b, ...r };
+    }
+    if (best) {
+      const id = nodes.length;
+      nodes.push({ lat: best.y / ky, lon: best.x / kx, x: best.x, y: best.y }); adj.push(new Map());
+      adj[best.a].delete(best.b); adj[best.b].delete(best.a);
+      link(best.a, id); link(id, best.b); link(e, id);
+    }
+  });
+  return { nodes, adj, kx, ky, projSeg };
+}
+function snapToGraph(G, p) {
+  const P = { x: p.lon * G.kx, y: p.lat * G.ky };
+  let best = null;
+  for (let a = 0; a < G.nodes.length; a++) for (const b of G.adj[a].keys()) {
+    if (b < a) continue;
+    const r = G.projSeg(P, G.nodes[a], G.nodes[b]);
+    if (!best || r.d < best.d) best = { a, b, ...r };
+  }
+  if (!best || best.d > 250) throw new Error("far");
+  return { ...best, lat: best.y / G.ky, lon: best.x / G.kx, stub: best.d };
+}
+function graphPath(G, s, t) {
+  const n = G.nodes.length, S = n, T = n + 1, extra = new Map();
+  const addE = (u, v, w) => {
+    if (!extra.has(u)) extra.set(u, []);
+    if (!extra.has(v)) extra.set(v, []);
+    extra.get(u).push([v, w]); extra.get(v).push([u, w]);
+  };
+  const dd = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  [[S, s], [T, t]].forEach(([id, q]) => { addE(id, q.a, dd(q, G.nodes[q.a])); addE(id, q.b, dd(q, G.nodes[q.b])); });
+  if (s.a === t.a && s.b === t.b) addE(S, T, dd(s, t));
+  const D = new Float64Array(n + 2).fill(Infinity), prev = new Int32Array(n + 2).fill(-1), heap = [];
+  const push = (it) => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } }
+    return top;
+  };
+  D[S] = 0; push([0, S]);
+  while (heap.length) {
+    const [d, u] = pop();
+    if (d > D[u]) continue;
+    if (u === T) break;
+    const relax = (v, w) => { if (d + w < D[v]) { D[v] = d + w; prev[v] = u; push([D[v], v]); } };
+    if (u < n) G.adj[u].forEach((w, v) => relax(v, w));
+    (extra.get(u) || []).forEach(([v, w]) => relax(v, w));
+  }
+  if (!isFinite(D[T])) throw new Error("no path");
+  const line = [];
+  for (let u = T; u !== -1; u = prev[u]) line.push(u === S ? [s.lat, s.lon] : u === T ? [t.lat, t.lon] : [G.nodes[u].lat, G.nodes[u].lon]);
+  return { dist: D[T], line: line.reverse() };
+}
+// يعيد نفس شكل نتيجة OSRM كي تعمل بقية الشيفرة دون تغيير
+function localRoute(pts) {
+  if (!state.graph) state.graph = buildGraph();
+  const G = state.graph;
+  if (!G) throw new Error("no graph");
+  const sn = pts.map((p) => snapToGraph(G, p));
+  let coords = [], total = 0;
+  const legs = [];
+  for (let i = 0; i < sn.length - 1; i++) {
+    const r = graphPath(G, sn[i], sn[i + 1]);
+    legs.push({ distance: r.dist }); total += r.dist;
+    const c = r.line.map(([la, lo]) => [lo, la]);
+    coords = coords.concat(coords.length ? c.slice(1) : c);
+  }
+  return { route: { geometry: { coordinates: coords }, legs, distance: total }, waypoints: sn.map((q) => ({ location: [q.lon, q.lat], distance: q.stub })) };
+}
+
+$("expGeo").addEventListener("click", exportGeoJson);
+$("expKml").addEventListener("click", exportKml);
+$("expDxf").addEventListener("click", exportDxf);
+$("gisInput").addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const t = await f.text();
+  e.target.value = "";
+  importGisText(t);
+});
+$("gisPasteBtn").addEventListener("click", () => importGisText($("gisPaste").value));
+$("drawStreetBtn").addEventListener("click", () => {
+  if (!map || !map.pm) { alert("أدوات الرسم غير محمّلة."); return; }
+  if (state.tool) setTool(state.tool);
+  map.pm.enableDraw("Line");
+  $("routeNote").textContent = "ارسم محور الشارع بالنقر، وانقر آخر نقطة لإنهائه.";
+});
+$("clearStreetsBtn").addEventListener("click", () => { if (state.streets.length && confirm("مسح كل الشوارع؟")) { state.streets = []; routesChanged(); } });
+$("privEngine").addEventListener("change", routesChanged);
+
+/* ---------- حفظ المشروع ---------- */
+const LS_KEY = "ftth-planner-v1";
+const CFG_IDS = ["feederCap", "feederCount", "distCap", "branchCap", "fatCap", "fatCount", "marginPct", "fatsPerChamber", "splitterRatio", "avgFeederLen", "avgDistSegLen", "avgBranchLen", "blockFatPerBuilding", "utmZone", "maxBetween"];
+function snapshot() {
+  const cfg = {};
+  CFG_IDS.forEach((id) => (cfg[id] = $(id).value));
+  return { v: 1, cfg, streetRoute: $("streetRoute").checked, blockCoords: $("blockCoords").value,
+    mode: state.mode, mChambers: state.mChambers, mFats: state.mFats, mClosures: state.mClosures, segCaps: state.segCaps, allowed: state.allowed, streets: state.streets, priv: $("privEngine").checked, olt: state.olt, points: state.points, blocks: state.blocks };
+}
+function saveLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(snapshot())); } catch (e) {}
+}
+function restore(d) {
+  if (!d || d.v !== 1) throw new Error("bad project");
+  Object.entries(d.cfg || {}).forEach(([k, v]) => { if (CFG_IDS.includes(k)) $(k).value = v; });
+  $("streetRoute").checked = d.streetRoute !== false;
+  $("blockCoords").value = d.blockCoords || "";
+  state.mode = d.mode === "manual" ? "manual" : "auto";
+  state.mChambers = d.mChambers || [];
+  state.mFats = d.mFats || [];
+  state.mClosures = d.mClosures || [];
+  state.segCaps = d.segCaps || {};
+  state.allowed = d.allowed || {};
+  state.streets = d.streets || []; state.graph = null;
+  $("privEngine").checked = !!d.priv;
+  state.mChambers.forEach((c) => { if (!c.uid) c.uid = newUid(); });
+  state.mClosures.forEach((cl) => { // مشاريع قديمة: اربط الوصلة بأقرب غرفة
+    if (cl.chUid || !state.mChambers.length) return;
+    let best = state.mChambers[0], bd = Infinity;
+    state.mChambers.forEach((c) => { const dd = haversineMeters(c, cl); if (dd < bd) { bd = dd; best = c; } });
+    cl.chUid = best.uid;
+  });
+  state.mClosures = state.mClosures.filter((cl) => state.mChambers.some((c) => c.uid === cl.chUid));
+  state.olt = d.olt || null;
+  state.points = d.points || [];
+  state.blocks = d.blocks || [];
+  state.route = null; state.tool = null;
+  $("toolCh").classList.remove("success"); $("toolFat").classList.remove("success"); $("toolC8").classList.remove("success"); $("toolC6").classList.remove("success");
+  $("planMode").value = state.mode;
+  $("manualBox").style.display = state.mode === "manual" ? "block" : "none";
+  $("fatCount").disabled = state.mode === "manual";
+  shouldFit = true;
+  renderBlocks();
+  computeModel();
+}
+function tryRestore(text) {
+  try { restore(JSON.parse(text)); } catch (e) { alert("ملف المشروع غير صالح."); }
+}
+function loadLocal() {
+  let raw = null;
+  try { raw = localStorage.getItem(LS_KEY); } catch (e) {}
+  if (raw) { try { restore(JSON.parse(raw)); return; } catch (e) {} }
+  computeModel();
+}
+$("saveFileBtn").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot())], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = "ftth_project_" + new Date().toISOString().slice(0, 10) + ".json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+});
+$("projectInput").addEventListener("change", async (e) => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const t = await f.text();
+  e.target.value = "";
+  tryRestore(t);
+});
+$("projectPasteBtn").addEventListener("click", () => tryRestore($("projectPaste").value));
+$("projectCopyBtn").addEventListener("click", async () => {
+  const box = $("projectPaste");
+  box.value = JSON.stringify(snapshot());
+  box.select();
+  try { await navigator.clipboard.writeText(box.value); } catch (e) {}
+});
+$("projectResetBtn").addEventListener("click", () => {
+  if (!confirm("مسح المشروع الحالي والحفظ التلقائي؟")) return;
+  try { localStorage.removeItem(LS_KEY); } catch (e) {}
+  location.reload();
+});
+
+/* ---------- تصدير المخطط السفلي ---------- */
+function exportSvgPdf() {
+  renderSvg(getCfg());
+  const svg = $("netSvg").cloneNode(true);
+  svg.removeAttribute("id"); svg.removeAttribute("style");
+  const cfg = getCfg();
+  const lens = state.cables.map((c) => `${c.level.split(" ")[0]} ${c.cap}: ${c.withMargin} م`).join(" • ");
+  const dot = (c) => `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c}"></span>`;
+  $("printArea").innerHTML = `<h2 style="margin:0 0 4px">مخطط شبكة FTTH</h2>
+    <div style="font-size:12px;color:#444;margin-bottom:8px">${escapeHtml(new Date().toLocaleDateString("ar"))} — غرف: ${state.chambers.length} • علب FAT: ${state.chambers.reduce((a, c) => a + c.fatsHere, 0)} • ${escapeHtml(lens)}</div>
+    <div class="pa-svg"></div>
+    <div style="font-size:12px;margin-top:8px;display:flex;gap:16px;flex-wrap:wrap">
+      <span>${dot("#38bdf8")} Feeder (${cfg.feederCount > 1 ? cfg.feederCount + "×" : ""}${cfg.feederCap}F)</span>
+      <span>${dot("#2dd4bf")} Distribution (${cfg.distCap}F)</span>
+      <span>${dot("#c084fc")} Branch (${cfg.branchCap}F) / علبة FAT</span>
+      <span>${dot("#f59e0b")} غرفة توزيع CH</span>
+      <span>${dot("#14b8a6")} وصلة (Closure)</span>
+    </div>`;
+  $("printArea").querySelector(".pa-svg").appendChild(svg);
+  $("routeNote").textContent = "في نافذة الطباعة اختر «حفظ كملف PDF» (Save as PDF).";
+  window.print();
+}
+function exportSvgPng() {
+  const svg = $("netSvg"), vb = svg.viewBox.baseVal;
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", vb.width); clone.setAttribute("height", vb.height);
+  clone.removeAttribute("style");
+  clone.insertAdjacentHTML("afterbegin", '<rect width="100%" height="100%" fill="#0f172a"/>');
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" }));
+  const img = new Image();
+  img.onload = () => {
+    const sc = 2, cv = document.createElement("canvas");
+    cv.width = vb.width * sc; cv.height = vb.height * sc;
+    const g = cv.getContext("2d"); g.scale(sc, sc); g.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    cv.toBlob((b) => {
+      const u = URL.createObjectURL(b), a = document.createElement("a");
+      a.href = u; a.download = "ftth_schematic.png"; a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 1500);
+    });
+  };
+  img.onerror = () => alert("تعذّر إنشاء الصورة.");
+  img.src = url;
+}
+$("svgPdfBtn").addEventListener("click", exportSvgPdf);
+$("svgPngBtn").addEventListener("click", exportSvgPng);
+window.addEventListener("afterprint", () => { $("printArea").innerHTML = ""; });
+
+loadLocal();
+initMap();
+</script>
 </body>
 </html>
