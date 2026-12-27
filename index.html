@@ -55,6 +55,8 @@ th{color:var(--muted);background:var(--panel-2)}
 #mapSearch button{padding:6px 10px;box-shadow:0 1px 6px rgba(0,0,0,.35);white-space:nowrap}
 #mapSearchList{flex-basis:100%;background:#fff;color:#0f172a;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.4);max-height:190px;overflow:auto;display:none}
 #mapSearchList div{padding:8px 10px;border-bottom:1px solid #e2e8f0;font-size:.82rem;cursor:pointer}
+.legend label{display:inline-flex;align-items:center;gap:4px;color:var(--text)}
+input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--border);border-radius:6px;background:none;cursor:pointer}
 @media print{
   @page{size:A4 landscape;margin:10mm}
   body>*:not(#printArea){display:none!important}
@@ -203,6 +205,22 @@ th{color:var(--muted);background:var(--panel-2)}
       <button type="button" class="secondary" id="svgZoomIn" style="padding:4px 14px">＋</button>
       <button type="button" class="success" id="svgPdfBtn" style="padding:4px 12px">📄 تصدير PDF</button>
       <button type="button" class="secondary" id="svgPngBtn" style="padding:4px 12px">🖼 PNG</button>
+      <button type="button" class="secondary" id="svgEditBtn" style="padding:4px 12px">✋ تعديل يدوي</button>
+      <button type="button" class="secondary" id="svgResetBtn" style="padding:4px 12px">↺ ترتيب تلقائي</button>
+    </div>
+    <div class="legend" style="margin-top:6px;align-items:center">
+      <span>ألوان الكبلات:</span>
+      <label>Feeder <input type="color" id="colFeeder" value="#38bdf8" /></label>
+      <label>Distribution <input type="color" id="colDist" value="#2dd4bf" /></label>
+      <label>Branch <input type="color" id="colBranch" value="#c084fc" /></label>
+      <button type="button" class="secondary" id="colResetBtn" style="padding:2px 10px">افتراضي</button>
+    </div>
+    <div class="legend" style="margin-top:4px;align-items:center">
+      <span>إظهار:</span>
+      <label><input type="checkbox" id="showSeg" checked style="width:auto" /> سعة وطول Feeder والتوزيع</label>
+      <label><input type="checkbox" id="showBranch" checked style="width:auto" /> أطوال الفروع</label>
+      <label><input type="checkbox" id="showCh" checked style="width:auto" /> أسماء الغرف</label>
+      <label><input type="checkbox" id="showFat" checked style="width:auto" /> أرقام العلب</label>
     </div>
     <div class="svg-wrap">
       <svg id="netSvg" viewBox="0 0 900 390"></svg>
@@ -230,7 +248,7 @@ th{color:var(--muted);background:var(--panel-2)}
 
 <div id="printArea"></div>
 <script>
-const state = { points: [], blocks: [], chambers: [], cables: [], bom: [], mode: "auto", mChambers: [], mFats: [], mClosures: [], tool: null, branchCache: {}, svgZoom: 1, segCaps: {}, allowed: {}, streets: [], graph: null };
+const state = { points: [], blocks: [], chambers: [], cables: [], bom: [], mode: "auto", mChambers: [], mFats: [], mClosures: [], tool: null, branchCache: {}, svgZoom: 1, segCaps: {}, allowed: {}, svgPos: {}, svgNode: {}, svgEdit: false, colors: { feeder: "#38bdf8", dist: "#2dd4bf", branch: "#c084fc" }, show: { seg: true, branch: true, ch: true, fat: true }, streets: [], graph: null };
 const newUid = () => "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const hasData = () => state.points.length > 0 || (state.mode === "manual" && state.mChambers.length > 0);
 const $ = (id) => document.getElementById(id);
@@ -466,18 +484,34 @@ function renderSvgGeo(cfg) {
   const z = state.svgZoom || 1;
   const bw = Math.max(320, (wrap.clientWidth || 360) - 2); // 1 وحدة = 1 بكسل فتبقى العناصر مقروءة
   const W = Math.round(bw * z), H = Math.round(Math.max(380, bw * 0.85) * z), P = 60;
-  const chs = state.chambers;
+  const chs = state.chambers, C = state.colors;
   const dist = state.routeActive && state.route.line.length > 1 ? state.route.line : chs.map((c) => [c.lat, c.lon]);
   const feeder = !state.olt ? null : (state.routeActive && state.route.feeder ? state.route.feeder.line : [[state.olt.lat, state.olt.lon], [chs[0].lat, chs[0].lon]]);
   const feederRouted = !!(state.routeActive && state.route.feeder);
   const branches = [];
-  chs.forEach((c) => (c.fatPts || []).forEach((f) => {
+  const NP = state.svgNode || {}; // مواضع العرض (للتنسيق فقط) — لا تغيّر المواقع الحقيقية ولا الأطوال
+  const cd = chs.map((c) => NP["ch:" + c.uid] || [c.lat, c.lon]), moved = chs.map((c) => !!NP["ch:" + c.uid]);
+  chs.forEach((c, ci) => (c.fatPts || []).forEach((f) => {
     const r = state.branchCache[bKey(c, f)], ok = r && !r.failed;
-    branches.push({ ok, line: ok ? r.line : [[c.lat, c.lon], [f.lat, f.lon]], f, len: ok ? r.len : haversineMeters(c, f), ch: c.id });
+    branches.push({ ok, line: ok ? r.line : [[c.lat, c.lon], [f.lat, f.lon]], f, len: ok ? r.len : haversineMeters(c, f), ch: c.id, ci });
   }));
   let seq = 0;
-  branches.forEach((b) => { b.label = b.f.name && /^FAT-\d+$/.test(b.f.name) ? String(parseInt(b.f.name.slice(4), 10)) : String(++seq); });
-  const all = [...dist, ...branches.flatMap((b) => b.line), ...chs.map((c) => [c.lat, c.lon])];
+  branches.forEach((b) => {
+    b.label = b.f.name && /^FAT-\d+$/.test(b.f.name) ? String(parseInt(b.f.name.slice(4), 10)) : String(++seq);
+    b.fk = "fat:" + b.label; b.fMoved = !!NP[b.fk]; b.fd = NP[b.fk] || [b.f.lat, b.f.lon];
+    b.dline = b.fMoved || moved[b.ci] ? [cd[b.ci], b.fd] : b.line; // عند تحريك أحد الطرفين يصير الكبل وصلة مستقيمة بين موضعي العرض
+  });
+  const rl = state.routeActive && state.route.line.length > 1 ? state.route.line : null, segDraw = [];
+  {
+    let from = 0;
+    const idx = rl ? chs.map((c) => { let best = from, bd = Infinity; for (let q = from; q < rl.length; q++) { const d = Math.hypot(rl[q][0] - c.lat, rl[q][1] - c.lon); if (d < bd) { bd = d; best = q; } } from = best; return best; }) : null;
+    for (let i = 0; i < chs.length - 1; i++) {
+      segDraw.push(moved[i] || moved[i + 1] ? [cd[i], cd[i + 1]] : rl ? rl.slice(idx[i], idx[i + 1] + 1) : [[chs[i].lat, chs[i].lon], [chs[i + 1].lat, chs[i + 1].lon]]);
+    }
+  }
+  const oltD = state.olt ? (NP.olt || [state.olt.lat, state.olt.lon]) : null;
+  const feederManual = !!(state.olt && (NP.olt || moved[0]));
+  const all = [...segDraw.flat(), ...branches.flatMap((b) => b.dline), ...cd, ...(NP.olt ? [NP.olt] : [])];
   let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
   all.forEach(([la, lo]) => { minLat = Math.min(minLat, la); maxLat = Math.max(maxLat, la); minLon = Math.min(minLon, lo); maxLon = Math.max(maxLon, lo); });
   const k = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
@@ -489,9 +523,9 @@ function renderSvgGeo(cfg) {
   let oltPos = null, feederBroken = false;
   const feederLen = state.olt ? (feederRouted ? state.route.feeder.len : haversineMeters(state.olt, chs[0])) : 0;
   if (state.olt) {
-    let px = X(state.olt.lon), py = Y(state.olt.lat);
+    let px = X(oltD[1]), py = Y(oltD[0]);
     const M = 36;
-    if (px < M || px > W - M || py < M || py > H - M) {
+    if (!NP.olt && (px < M || px > W - M || py < M || py > H - M)) {
       const vx = px - W / 2, vy = py - H / 2;
       const t = Math.min((W / 2 - M) / Math.max(Math.abs(vx), 1e-9), (H / 2 - M) / Math.max(Math.abs(vy), 1e-9));
       px = W / 2 + vx * t; py = H / 2 + vy * t; feederBroken = true;
@@ -505,11 +539,12 @@ function renderSvgGeo(cfg) {
   const box = (cx, cy, w, h) => ({ x1: cx - w / 2, y1: cy - h / 2, x2: cx + w / 2, y2: cy + h / 2 });
   const hit = (a, b) => a.x1 < b.x2 + 2 && a.x2 > b.x1 - 2 && a.y1 < b.y2 + 2 && a.y2 > b.y1 - 2;
   const occ = [];
-  branches.forEach((b) => occ.push(box(X(b.f.lon), Y(b.f.lat), 20, 20)));
-  chs.forEach((c) => occ.push(box(X(c.lon), Y(c.lat), 18, 18)));
+  branches.forEach((b) => occ.push(box(X(b.fd[1]), Y(b.fd[0]), 20, 20)));
+  cd.forEach((c) => occ.push(box(X(c[1]), Y(c[0]), 18, 18)));
   if (oltPos) occ.push(box(oltPos.x, oltPos.y, 44, 24));
   const dirs = [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
   // ---- تسميات الكبلات: تُوضع قبل لافتات الغرف (وتدخل في occ) فلا تغطيها لافتة غرفة أو علبة ----
+  Object.values(state.svgPos).forEach(([la, lo]) => occ.push(box(X(lo), Y(la), 72, 36)));
   const placeNear = (cx, cy, w, h, strict) => {
     const tryB = (lx, ly) => { const b = box(lx, ly, w, h); return b.x1 < 2 || b.x2 > W - 2 || b.y1 < 2 || b.y2 > H - 2 || occ.some((o) => hit(b, o)) ? null : b; };
     let b = tryB(cx, cy);
@@ -523,25 +558,26 @@ function renderSvgGeo(cfg) {
   };
   // سطور اللافتة: اللاتيني (سعة وطول) في سطر، والعربي (العدد) في سطر مستقل بعنصر نص خاص
   // اتجاهه يُحدَّد بحسب أول حرف قوي (unicode-bidi: plaintext) فلا يختلط ترتيب الأرقام والعربية
-  const mkPill = (lines, stroke, cx, cy, strict) => {
+  const mkPill = (lines, stroke, cx, cy, strict, key) => {
     const w = Math.round(Math.max(...lines.map((l) => l.t.length * l.size * (l.ar ? 0.6 : 0.64) + 18)));
     const h = lines.reduce((a, l) => a + l.size + 6, 8);
-    const pos = placeNear(cx, cy, w, h, strict);
+    const fx = key && state.svgPos[key]; // موضع حدده المستخدم يدوياً (إحداثيات جغرافية)
+    const pos = fx ? (() => { const lx = X(fx[1]), ly = Y(fx[0]); return { lx, ly, b: box(lx, ly, w, h) }; })() : placeNear(cx, cy, w, h, strict);
     if (!pos) return null;
     occ.push(pos.b);
-    return { ...pos, w, h, lines, stroke };
+    return { ...pos, w, h, lines, stroke, key };
   };
-  const drawPill = (pl, attrs = "") => {
+  const drawPill = (pl, cls = "", extra = "") => {
     let y = pl.ly - pl.h / 2 + 4;
     const texts = pl.lines.map((l) => {
       const by = y + l.size * 0.85;
       y += l.size + 6;
       return `<text x="${pl.lx.toFixed(1)}" y="${by.toFixed(1)}" text-anchor="middle" fill="${l.fill}" font-size="${l.size}" font-weight="${l.bold ? "bold" : "normal"}" ${l.ar ? 'style="direction:rtl;unicode-bidi:plaintext"' : 'direction="ltr"'}>${escapeHtml(l.t)}</text>`;
     }).join("");
-    return `<g ${attrs}><rect x="${(pl.lx - pl.w / 2).toFixed(1)}" y="${(pl.ly - pl.h / 2).toFixed(1)}" width="${pl.w}" height="${pl.h}" rx="9" fill="#0f172a" fill-opacity="0.92" stroke="${pl.stroke}" stroke-width="1.6"/>${texts}</g>`;
+    return `<g class="lbl ${cls}" data-key="${pl.key || ""}" ${extra} style="cursor:${state.svgEdit ? "move" : cls.includes("seg-lbl") ? "pointer" : "default"}"><rect x="${(pl.lx - pl.w / 2).toFixed(1)}" y="${(pl.ly - pl.h / 2).toFixed(1)}" width="${pl.w}" height="${pl.h}" rx="9" fill="#0f172a" fill-opacity="0.92" stroke="${pl.stroke}" stroke-width="1.6"${state.svgEdit ? ' stroke-dasharray="4 2"' : ""}/>${texts}</g>`;
   };
   const segPills = [];
-  for (let i = 0; i < chs.length - 1; i++) {
+  for (let i = 0; state.show.seg && i < chs.length - 1; i++) {
     const routed = state.routeActive && state.route.legs[i] != null;
     const m = Math.round(routed ? state.route.legs[i] : haversineMeters(chs[i], chs[i + 1]));
     const own = state.segCaps[chs[i].uid], cap = own || cfg.distCap;
@@ -550,24 +586,24 @@ function renderSvgGeo(cfg) {
     const lines = [{ t: `${cap}F · ${routed ? "" : "~"}${m} m`, size: 12, fill: "#99f6e4", bold: true }];
     if (cnt != null) lines.push({ t: `${over ? "⚠ " : ""}${cnt} علب`, size: 10, fill: over ? "#fca5a5" : "#cbd5e1", ar: true });
     if (allowed) lines.push({ t: "✓ استثناء", size: 10, fill: "#c4b5fd", ar: true });
-    const pl = mkPill(lines, over ? "#ef4444" : allowed ? "#a78bfa" : own ? "#fbbf24" : "#2dd4bf", (X(chs[i].lon) + X(chs[i + 1].lon)) / 2, (Y(chs[i].lat) + Y(chs[i + 1].lat)) / 2, false);
+    const pl = mkPill(lines, over ? "#ef4444" : allowed ? "#a78bfa" : own ? "#fbbf24" : C.dist, (X(cd[i][1]) + X(cd[i + 1][1])) / 2, (Y(cd[i][0]) + Y(cd[i + 1][0])) / 2, false, "seg:" + chs[i].uid);
     pl.uid = chs[i].uid;
     segPills.push(pl);
   }
   const fLbl = `${cfg.feederCount > 1 ? cfg.feederCount + "×" : ""}${cfg.feederCap}F`;
   const fLen = (feederRouted ? "" : "~") + Math.round(feederLen) + " m";
   let feederPill = null;
-  if (feeder) {
+  if (feeder && state.show.seg) {
     let fx, fy;
-    if (feederBroken) { fx = (oltPos.x + X(chs[0].lon)) / 2; fy = (oltPos.y + Y(chs[0].lat)) / 2; }
+    if (feederBroken || feederManual) { fx = (oltPos.x + X(cd[0][1])) / 2; fy = (oltPos.y + Y(cd[0][0])) / 2; }
     else { const mid = feeder[Math.floor(feeder.length / 2)]; fx = X(mid[1]); fy = Y(mid[0]); }
     const lines = [{ t: `${fLbl} · ${fLen}`, size: 12, fill: "#bae6fd", bold: true }];
     if (feederBroken) lines.push({ t: "(مختصر)", size: 10, fill: "#cbd5e1", ar: true });
-    feederPill = mkPill(lines, "#38bdf8", fx, fy, false);
+    feederPill = mkPill(lines, C.feeder, fx, fy, false, "fdr");
   }
   const branchPills = [];
-  branches.forEach((b) => {
-    const pts = b.line.map(([la, lo]) => [X(lo), Y(la)]);
+  (state.show.branch ? branches : []).forEach((b) => {
+    const pts = b.dline.map(([la, lo]) => [X(lo), Y(la)]);
     const seg = []; let tot = 0;
     for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
     if (tot < 26) return;
@@ -575,15 +611,16 @@ function renderSvgGeo(cfg) {
     while (i < seg.length - 1 && half > seg[i]) { half -= seg[i]; i++; }
     const t = seg[i] ? half / seg[i] : 0;
     const mx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, my = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t;
-    const pl = mkPill([{ t: `${b.ok ? "" : "~"}${Math.round(b.len)} m`, size: 10, fill: "#e9d5ff" }], "#c084fc", mx, my, true);
+    const pl = mkPill([{ t: `${b.ok ? "" : "~"}${Math.round(b.len)} m`, size: 10, fill: "#e9d5ff" }], C.branch, mx, my, true, "br:" + b.ch + "|" + b.label);
     if (pl) branchPills.push(pl);
   });
   const labels = chs.map((c, i) => {
-    const cx = X(c.lon), cy = Y(c.lat);
+    const cx = X(cd[i][1]), cy = Y(cd[i][0]);
     const tags = (c.closures || []).map((cl) => cl.ports + "P");
     const w = Math.round((c.id.length + (tags.length ? 3 + tags.join("+").length : 0)) * 6.6 + 14), h = 18;
-    let pick = null;
-    for (const m of [1, 1.8, 2.8, 4]) {
+    const fixed = state.svgPos["ch:" + c.uid];
+    let pick = fixed ? (() => { const lx = X(fixed[1]), ly = Y(fixed[0]); return { lx, ly, b: box(lx, ly, w, h) }; })() : null;
+    for (const m of pick ? [] : [1, 1.8, 2.8, 4]) {
       for (const [ax, ay] of dirs) {
         const lx = cx + ax * (w / 2 + (ay ? 6 : 11)) * m, ly = cy + ay * (ax ? 18 : 20) * m;
         const b = box(lx, ly, w, h);
@@ -593,49 +630,101 @@ function renderSvgGeo(cfg) {
       if (pick) break;
     }
     if (!pick) { const lx = cx, ly = cy - 20; pick = { lx, ly, b: box(lx, ly, w, h) }; }
-    occ.push(pick.b);
+    if (state.show.ch) occ.push(pick.b);
     return { i, c, cx, cy, w, h, tags, lx: pick.lx, ly: pick.ly };
   });
 
   const p = [];
-  branches.forEach((b) => p.push(`<polyline points="${pl(b.line)}" fill="none" stroke="#c084fc" stroke-width="${b.ok ? 2.5 : 1.5}" ${b.ok ? "" : 'stroke-dasharray="4 3"'} stroke-linejoin="round"/>`));
-  if (dist.length > 1) p.push(`<polyline points="${pl(dist)}" fill="none" stroke="#2dd4bf" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`);
-  if (feeder && feederBroken) {
-    const c0x = X(chs[0].lon), c0y = Y(chs[0].lat);
+  branches.forEach((b) => {
+    const okk = b.ok || b.fMoved || moved[b.ci];
+    p.push(`<polyline points="${pl(b.dline)}" fill="none" stroke="${C.branch}" stroke-width="${okk ? 2.5 : 1.5}" ${okk ? "" : 'stroke-dasharray="4 3"'} stroke-linejoin="round"/>`);
+  });
+  segDraw.forEach((sl) => { if (sl.length > 1) p.push(`<polyline points="${pl(sl)}" fill="none" stroke="${C.dist}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`); });
+  if (feeder && feederManual && !feederBroken) {
+    p.push(`<line x1="${oltPos.x.toFixed(1)}" y1="${oltPos.y.toFixed(1)}" x2="${X(cd[0][1]).toFixed(1)}" y2="${Y(cd[0][0]).toFixed(1)}" stroke="${C.feeder}" stroke-width="5"/>`);
+  } else if (feeder && feederBroken) {
+    const c0x = X(cd[0][1]), c0y = Y(cd[0][0]);
     const mx = (oltPos.x + c0x) / 2, my = (oltPos.y + c0y) / 2, ang = Math.atan2(c0y - oltPos.y, c0x - oltPos.x);
     const nx = -Math.sin(ang) * 9, ny = Math.cos(ang) * 9;
-    p.push(`<line x1="${oltPos.x.toFixed(1)}" y1="${oltPos.y.toFixed(1)}" x2="${c0x.toFixed(1)}" y2="${c0y.toFixed(1)}" stroke="#38bdf8" stroke-width="5" stroke-dasharray="7 4"/>`);
+    p.push(`<line x1="${oltPos.x.toFixed(1)}" y1="${oltPos.y.toFixed(1)}" x2="${c0x.toFixed(1)}" y2="${c0y.toFixed(1)}" stroke="${C.feeder}" stroke-width="5" stroke-dasharray="7 4"/>`);
     [-4, 4].forEach((d) => { const qx = mx + Math.cos(ang) * d, qy = my + Math.sin(ang) * d; p.push(`<line x1="${(qx - nx).toFixed(1)}" y1="${(qy - ny).toFixed(1)}" x2="${(qx + nx).toFixed(1)}" y2="${(qy + ny).toFixed(1)}" stroke="#e2e8f0" stroke-width="2"/>`); });
-  } else if (feeder) p.push(`<polyline points="${pl(feeder)}" fill="none" stroke="#38bdf8" stroke-width="5" ${feederRouted ? "" : 'stroke-dasharray="7 4"'} stroke-linejoin="round"/>`);
-  segPills.forEach((pl) => p.push(drawPill(pl, `class="seg-lbl" data-seg="${pl.uid}" style="cursor:pointer"`)));
+  } else if (feeder) p.push(`<polyline points="${pl(feeder)}" fill="none" stroke="${C.feeder}" stroke-width="5" ${feederRouted ? "" : 'stroke-dasharray="7 4"'} stroke-linejoin="round"/>`);
+  segPills.forEach((pl) => p.push(drawPill(pl, "seg-lbl", `data-seg="${pl.uid}"`)));
   if (feederPill) p.push(drawPill(feederPill));
   branchPills.forEach((pl) => p.push(drawPill(pl)));
 
-  labels.forEach((l) => { if (Math.hypot(l.lx - l.cx, l.ly - l.cy) > 26) p.push(`<line x1="${l.cx.toFixed(1)}" y1="${l.cy.toFixed(1)}" x2="${l.lx.toFixed(1)}" y2="${l.ly.toFixed(1)}" stroke="#f59e0b" stroke-width="1.2"/>`); });
-  labels.forEach((l) => p.push(`<g class="ch-node" data-ch-idx="${l.i}" style="cursor:pointer"><rect x="${(l.cx - 9).toFixed(1)}" y="${(l.cy - 9).toFixed(1)}" width="18" height="18" rx="4" fill="${l.c.over ? "#ef4444" : "#f59e0b"}" stroke="#fff" stroke-width="2"/></g>`));
+  (state.show.ch ? labels : []).forEach((l) => { if (Math.hypot(l.lx - l.cx, l.ly - l.cy) > 26) p.push(`<line x1="${l.cx.toFixed(1)}" y1="${l.cy.toFixed(1)}" x2="${l.lx.toFixed(1)}" y2="${l.ly.toFixed(1)}" stroke="#f59e0b" stroke-width="1.2"/>`); });
+  labels.forEach((l) => p.push(`<g class="ch-node nd" data-ch-idx="${l.i}" data-nd="ch:${l.c.uid}" style="cursor:${state.svgEdit ? "move" : "pointer"}"><rect x="${(l.cx - 9).toFixed(1)}" y="${(l.cy - 9).toFixed(1)}" width="18" height="18" rx="4" fill="${l.c.over ? "#ef4444" : "#f59e0b"}" stroke="#fff" stroke-width="2"/></g>`));
 
   branches.forEach((b) => {
     const label = b.label;
-    const x = X(b.f.lon), y = Y(b.f.lat);
-    p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#c084fc" stroke="#fff" stroke-width="2"/>`);
-    p.push(`<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">${escapeHtml(label)}</text>`);
+    const x = X(b.fd[1]), y = Y(b.fd[0]);
+    p.push(`<g class="nd" data-nd="fat:${label}" style="cursor:${state.svgEdit ? "move" : "default"}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="#c084fc" stroke="#fff" stroke-width="2"/>${state.show.fat ? `<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">${escapeHtml(label)}</text>` : ""}</g>`);
   });
 
-  labels.forEach((l) => {
+  (state.show.ch ? labels : []).forEach((l) => {
     const t = escapeHtml(l.c.id) + (l.tags.length ? `<tspan fill="#0f766e"> · ${l.tags.join("+")}</tspan>` : "");
-    p.push(`<g class="ch-node" data-ch-idx="${l.i}" style="cursor:pointer"><rect x="${(l.lx - l.w / 2).toFixed(1)}" y="${(l.ly - l.h / 2).toFixed(1)}" width="${l.w}" height="${l.h}" rx="9" fill="${l.c.over ? "#ef4444" : "#f59e0b"}" stroke="#fff" stroke-width="1.5"/><text x="${l.lx.toFixed(1)}" y="${(l.ly + 4).toFixed(1)}" text-anchor="middle" fill="${l.c.over ? "#fff" : "#0f172a"}" font-size="11" font-weight="bold">${t}</text></g>`);
+    p.push(`<g class="ch-node lbl" data-ch-idx="${l.i}" data-key="ch:${l.c.uid}" style="cursor:${state.svgEdit ? "move" : "pointer"}"><rect x="${(l.lx - l.w / 2).toFixed(1)}" y="${(l.ly - l.h / 2).toFixed(1)}" width="${l.w}" height="${l.h}" rx="9" fill="${l.c.over ? "#ef4444" : "#f59e0b"}" stroke="#fff" stroke-width="1.5"/><text x="${l.lx.toFixed(1)}" y="${(l.ly + 4).toFixed(1)}" text-anchor="middle" fill="${l.c.over ? "#fff" : "#0f172a"}" font-size="11" font-weight="bold">${t}</text></g>`);
   });
   if (oltPos) {
     const x = oltPos.x, y = oltPos.y;
-    p.push(`<rect x="${(x - 22).toFixed(1)}" y="${(y - 12).toFixed(1)}" width="44" height="24" rx="6" fill="#0284c7" stroke="#fff" stroke-width="2"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">OLT</text>`);
+    p.push(`<g class="nd" data-nd="olt" style="cursor:${state.svgEdit ? "move" : "default"}"><rect x="${(x - 22).toFixed(1)}" y="${(y - 12).toFixed(1)}" width="44" height="24" rx="6" fill="#0284c7" stroke="#fff" stroke-width="2"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="12" font-weight="bold">OLT</text></g>`);
   }
 
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.style.width = W + "px"; svg.style.minWidth = "0"; svg.style.height = H + "px";
   svg.innerHTML = p.join("");
-  svg.querySelectorAll(".seg-lbl").forEach((el) => el.addEventListener("click", (ev) => { ev.stopPropagation(); cycleSeg(el.getAttribute("data-seg")); }));
+  if (state.svgEdit) { // سحب اللافتات (السعات والأطوال وأسماء الغرف) إلى المكان المناسب
+    const pt = svg.createSVGPoint();
+    const toSvg = (e) => { pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+    svg.querySelectorAll(".lbl").forEach((g) => {
+      const key = g.getAttribute("data-key"), r = g.querySelector("rect");
+      if (!key || !r) return;
+      const cx0 = +r.getAttribute("x") + +r.getAttribute("width") / 2, cy0 = +r.getAttribute("y") + +r.getAttribute("height") / 2;
+      let start = null;
+      g.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+      g.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId); start = toSvg(e); });
+      g.addEventListener("pointermove", (e) => { if (!start) return; const q = toSvg(e); g.setAttribute("transform", `translate(${q[0] - start[0]},${q[1] - start[1]})`); });
+      const end = (e) => {
+        if (!start) return;
+        const q = toSvg(e);
+        const nx = Math.max(12, Math.min(W - 12, cx0 + q[0] - start[0])), ny = Math.max(12, Math.min(H - 12, cy0 + q[1] - start[1]));
+        start = null;
+        state.svgPos[key] = [maxLat - (ny - oy) / s, minLon + (nx - ox) / (k * s)];
+        renderSvg(getCfg());
+        saveLocal();
+      };
+      g.addEventListener("pointerup", end);
+      g.addEventListener("pointercancel", end);
+    });
+  }
+  if (state.svgEdit) { // تحريك الغرف والعلب وOLT للتنسيق فقط: لا يتغير موقعها الحقيقي على الخريطة
+    const pt2 = svg.createSVGPoint();
+    const toSvg2 = (e) => { pt2.x = e.clientX; pt2.y = e.clientY; const q = pt2.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+    svg.querySelectorAll(".nd").forEach((g) => {
+      const key = g.getAttribute("data-nd");
+      if (!key) return;
+      let start = null, c0 = null;
+      g.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+      g.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); g.setPointerCapture(e.pointerId); start = toSvg2(e); const bb = g.getBBox(); c0 = [bb.x + bb.width / 2, bb.y + bb.height / 2]; });
+      g.addEventListener("pointermove", (e) => { if (!start) return; const q = toSvg2(e); g.setAttribute("transform", `translate(${q[0] - start[0]},${q[1] - start[1]})`); });
+      const end = (e) => {
+        if (!start) return;
+        const q = toSvg2(e);
+        const nx = Math.max(10, Math.min(W - 10, c0[0] + q[0] - start[0])), ny = Math.max(10, Math.min(H - 10, c0[1] + q[1] - start[1]));
+        start = null;
+        state.svgNode[key] = [maxLat - (ny - oy) / s, minLon + (nx - ox) / (k * s)];
+        renderSvg(getCfg());
+        saveLocal();
+      };
+      g.addEventListener("pointerup", end);
+      g.addEventListener("pointercancel", end);
+    });
+  }
+  svg.querySelectorAll(".seg-lbl").forEach((el) => el.addEventListener("click", (ev) => { if (state.svgEdit) return; ev.stopPropagation(); cycleSeg(el.getAttribute("data-seg")); }));
   svg.querySelectorAll(".ch-node").forEach((el) => {
     el.addEventListener("click", (ev) => {
+      if (state.svgEdit) return;
       ev.stopPropagation();
       const ch = chs[parseInt(el.getAttribute("data-ch-idx"), 10)];
       if (!ch) return;
@@ -840,15 +929,15 @@ function renderMap() {
       if (state.mode !== "manual") L.marker([ch.lat, ch.lon]).bindTooltip(escapeHtml(ch.id)).addTo(layerGroup);
     });
     if (state.olt && state.chambers.length) {
-      if (state.routeActive && state.route.feeder) L.polyline(state.route.feeder.line, { color: "#38bdf8", weight: 5 }).addTo(layerGroup);
-      else L.polyline([[state.olt.lat, state.olt.lon], [state.chambers[0].lat, state.chambers[0].lon]], { color: "#38bdf8", weight: 3, dashArray: "6 4" }).addTo(layerGroup);
+      if (state.routeActive && state.route.feeder) L.polyline(state.route.feeder.line, { color: state.colors.feeder, weight: 5 }).addTo(layerGroup);
+      else L.polyline([[state.olt.lat, state.olt.lon], [state.chambers[0].lat, state.chambers[0].lon]], { color: state.colors.feeder, weight: 3, dashArray: "6 4" }).addTo(layerGroup);
     }
-    if (state.routeActive && state.route.line.length > 1) L.polyline(state.route.line, { color: "#10b981", weight: 4 }).addTo(layerGroup);
-    else if (line.length > 1) L.polyline(line, { color: "#10b981", weight: 3, dashArray: "6 4" }).addTo(layerGroup);
+    if (state.routeActive && state.route.line.length > 1) L.polyline(state.route.line, { color: state.colors.dist, weight: 4 }).addTo(layerGroup);
+    else if (line.length > 1) L.polyline(line, { color: state.colors.dist, weight: 3, dashArray: "6 4" }).addTo(layerGroup);
     state.chambers.forEach((ch) => (ch.fatPts || []).forEach((p) => {
       const r = state.branchCache[bKey(ch, p)];
       const ok = r && !r.failed;
-      L.polyline(ok ? r.line : [[ch.lat, ch.lon], [p.lat, p.lon]], { color: "#c084fc", weight: ok ? 3 : 1.5, dashArray: ok ? null : "3 3" }).addTo(layerGroup);
+      L.polyline(ok ? r.line : [[ch.lat, ch.lon], [p.lat, p.lon]], { color: state.colors.branch, weight: ok ? 3 : 1.5, dashArray: ok ? null : "3 3" }).addTo(layerGroup);
     }));
     if (all.length && shouldFit) { map.fitBounds(L.latLngBounds(all).pad(0.1)); shouldFit = false; }
   }
@@ -1052,6 +1141,31 @@ function setZoom(d) {
 }
 $("svgZoomIn").addEventListener("click", () => setZoom(1));
 $("svgZoomOut").addEventListener("click", () => setZoom(-1));
+function setSvgEdit(on) {
+  state.svgEdit = on;
+  const b = $("svgEditBtn");
+  b.textContent = on ? "✓ إنهاء التعديل" : "✋ تعديل يدوي";
+  b.classList.toggle("success", on);
+  b.classList.toggle("secondary", !on);
+  $("routeNote").textContent = on ? "اسحب اللافتات والغرف والعلب وOLT لتنسيق الرسم. هذا للمخطط السفلي فقط ولا يغيّر مواقعها على الخريطة، والأطوال تبقى الحقيقية." : "";
+  renderSvg(getCfg());
+}
+$("svgEditBtn").addEventListener("click", () => setSvgEdit(!state.svgEdit));
+const DEF_COLORS = { feeder: "#38bdf8", dist: "#2dd4bf", branch: "#c084fc" };
+function applyColors() {
+  const C = state.colors, r = document.documentElement.style;
+  r.setProperty("--feeder", C.feeder); r.setProperty("--dist", C.dist); r.setProperty("--branch", C.branch);
+  $("colFeeder").value = C.feeder; $("colDist").value = C.dist; $("colBranch").value = C.branch;
+}
+function syncShowBoxes() { $("showSeg").checked = state.show.seg; $("showBranch").checked = state.show.branch; $("showCh").checked = state.show.ch; $("showFat").checked = state.show.fat; }
+[["colFeeder", "feeder"], ["colDist", "dist"], ["colBranch", "branch"]].forEach(([id, k]) => $(id).addEventListener("input", (e) => {
+  state.colors[k] = e.target.value;
+  document.documentElement.style.setProperty("--" + k, e.target.value);
+  renderSvg(getCfg()); renderMap(); saveLocal();
+}));
+$("colResetBtn").addEventListener("click", () => { state.colors = { ...DEF_COLORS }; applyColors(); renderSvg(getCfg()); renderMap(); saveLocal(); });
+[["showSeg", "seg"], ["showBranch", "branch"], ["showCh", "ch"], ["showFat", "fat"]].forEach(([id, k]) => $(id).addEventListener("change", (e) => { state.show[k] = e.target.checked; renderSvg(getCfg()); saveLocal(); }));
+$("svgResetBtn").addEventListener("click", () => { state.svgPos = {}; state.svgNode = {}; renderSvg(getCfg()); saveLocal(); });
 const CAPS = [12, 36, 96];
 function cycleSeg(uid) {
   const cur = state.segCaps[uid] || getCfg().distCap;
@@ -1454,7 +1568,7 @@ function snapshot() {
   const cfg = {};
   CFG_IDS.forEach((id) => (cfg[id] = $(id).value));
   return { v: 1, cfg, streetRoute: $("streetRoute").checked, blockCoords: $("blockCoords").value,
-    mode: state.mode, mChambers: state.mChambers, mFats: state.mFats, mClosures: state.mClosures, segCaps: state.segCaps, allowed: state.allowed, streets: state.streets, priv: $("privEngine").checked, olt: state.olt, points: state.points, blocks: state.blocks };
+    mode: state.mode, mChambers: state.mChambers, mFats: state.mFats, mClosures: state.mClosures, segCaps: state.segCaps, allowed: state.allowed, svgPos: state.svgPos, svgNode: state.svgNode, colors: state.colors, show: state.show, streets: state.streets, priv: $("privEngine").checked, olt: state.olt, points: state.points, blocks: state.blocks };
 }
 function saveLocal() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(snapshot())); } catch (e) {}
@@ -1470,6 +1584,11 @@ function restore(d) {
   state.mClosures = d.mClosures || [];
   state.segCaps = d.segCaps || {};
   state.allowed = d.allowed || {};
+  state.svgPos = d.svgPos || {};
+  state.svgNode = d.svgNode || {};
+  state.colors = { feeder: "#38bdf8", dist: "#2dd4bf", branch: "#c084fc", ...(d.colors || {}) };
+  state.show = { seg: true, branch: true, ch: true, fat: true, ...(d.show || {}) };
+  applyColors(); syncShowBoxes();
   state.streets = d.streets || []; state.graph = null;
   $("privEngine").checked = !!d.priv;
   state.mChambers.forEach((c) => { if (!c.uid) c.uid = newUid(); });
@@ -1632,6 +1751,7 @@ $("mapSearchInput").addEventListener("input", () => { $("mapSearchList").style.d
 
 /* ---------- تصدير المخطط السفلي ---------- */
 function exportSvgPdf() {
+  if (state.svgEdit) setSvgEdit(false);
   renderSvg(getCfg());
   const svg = $("netSvg").cloneNode(true);
   svg.removeAttribute("id"); svg.removeAttribute("style");
@@ -1642,9 +1762,9 @@ function exportSvgPdf() {
     <div style="font-size:12px;color:#444;margin-bottom:8px">${escapeHtml(new Date().toLocaleDateString("ar"))} — غرف: ${state.chambers.length} • علب FAT: ${state.chambers.reduce((a, c) => a + c.fatsHere, 0)} • ${escapeHtml(lens)}</div>
     <div class="pa-svg"></div>
     <div style="font-size:12px;margin-top:8px;display:flex;gap:16px;flex-wrap:wrap">
-      <span>${dot("#38bdf8")} Feeder (${cfg.feederCount > 1 ? cfg.feederCount + "×" : ""}${cfg.feederCap}F)</span>
-      <span>${dot("#2dd4bf")} Distribution (${cfg.distCap}F)</span>
-      <span>${dot("#c084fc")} Branch (${cfg.branchCap}F) / علبة FAT</span>
+      <span>${dot(state.colors.feeder)} Feeder (${cfg.feederCount > 1 ? cfg.feederCount + "×" : ""}${cfg.feederCap}F)</span>
+      <span>${dot(state.colors.dist)} Distribution (${cfg.distCap}F)</span>
+      <span>${dot(state.colors.branch)} Branch (${cfg.branchCap}F) / علبة FAT</span>
       <span>${dot("#f59e0b")} غرفة توزيع CH</span>
       <span>${dot("#14b8a6")} وصلة (Closure)</span>
     </div>`;
@@ -1653,6 +1773,7 @@ function exportSvgPdf() {
   window.print();
 }
 function exportSvgPng() {
+  if (state.svgEdit) setSvgEdit(false);
   const svg = $("netSvg"), vb = svg.viewBox.baseVal;
   const clone = svg.cloneNode(true);
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
